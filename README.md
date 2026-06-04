@@ -1,0 +1,2 @@
+# Wid
+Anti tinder app
