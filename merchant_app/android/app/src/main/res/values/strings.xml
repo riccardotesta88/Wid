@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AT Merchant</string>
+    <string name="app_description">Pannello operativo per i partner commerciali AntiTinder.</string>
+    <string name="camera_permission_rationale">La fotocamera è necessaria per scansionare i coupon QR dei clienti.</string>
+    <string name="location_permission_rationale">La posizione è necessaria per mostrare i lead clienti nella tua area.</string>
+    <string name="notification_channel_wallet">Wallet Merchant</string>
+    <string name="notification_channel_leads">Lead nelle vicinanze</string>
+</resources>

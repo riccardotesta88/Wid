@@ -1,5 +1,5 @@
 """
-AntiTinder — MongoDB Client Manager (Motor async)
+wid — MongoDB Client Manager (Motor async)
 Gestisce la connessione asincrona a MongoDB per:
   - Log attività radar
   - Metadati dinamici dei profili

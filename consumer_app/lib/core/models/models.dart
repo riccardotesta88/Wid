@@ -1,4 +1,4 @@
-/// AntiTinder Consumer App — Data Models
+/// wid Consumer App — Data Models
 /// Modelli tipizzati per le risposte API
 
 // ─────────────────────────────────────────────────────────────────────────────

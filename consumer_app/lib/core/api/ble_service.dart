@@ -112,7 +112,7 @@ class BleService {
     final mfrData = result.advertisementData.manufacturerData;
     if (mfrData.isNotEmpty) {
       try {
-        // Company ID AntiTinder (placeholder): 0xFFFF
+        // Company ID wid (placeholder): 0xFFFF
         final rawBytes = mfrData.values.first;
         if (rawBytes.length >= 16) {
           // Ultimi 16 byte = UUID rotante

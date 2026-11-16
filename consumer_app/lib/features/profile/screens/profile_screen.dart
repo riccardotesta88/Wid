@@ -469,7 +469,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 24),
           Center(
             child: Text(
-              'AntiTinder v1.0 · Privacy-first',
+              'wid v1.0 · Privacy-first',
               style: TextStyle(color: Colors.white24, fontSize: 11),
             ),
           ),

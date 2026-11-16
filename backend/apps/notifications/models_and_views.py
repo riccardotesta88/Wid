@@ -1,5 +1,5 @@
 """
-AntiTinder — Notifications App
+wid — Notifications App
 Gestione token push (FCM/APNs) e status MQTT
 """
 
@@ -83,8 +83,8 @@ class MQTTStatusView(APIView):
 
         # Topic personalizzati per questo utente
         topics = {
-            "radar_signal": f"antitinder/radar/{user_id}/signal",
-            "uuid_rotate": "antitinder/uuid/rotate",
+            "radar_signal": f"wid/radar/{user_id}/signal",
+            "uuid_rotate": "wid/uuid/rotate",
         }
 
         # Aggiungi topic chat per ogni sessione attiva
@@ -98,8 +98,8 @@ class MQTTStatusView(APIView):
         chat_topics = {}
         for session in active_sessions:
             sid = str(session.id)
-            chat_topics[f"chat_{sid}_messages"] = f"antitinder/chat/{sid}/message"
-            chat_topics[f"chat_{sid}_wipe"] = f"antitinder/chat/{sid}/wipe"
+            chat_topics[f"chat_{sid}_messages"] = f"wid/chat/{sid}/message"
+            chat_topics[f"chat_{sid}_wipe"] = f"wid/chat/{sid}/wipe"
 
         topics.update(chat_topics)
 

@@ -1,0 +1,44 @@
+{
+  "$source": "wid Brand Identity V15 — Piano V16 Sez. 1",
+  "color": {
+    "violet": {
+      "void": "#0D0B1A", "deep": "#160F2E", "night": "#1E1245", "nebula": "#2D1B69",
+      "core": "#4C2FA0", "signal": "#6C63FF", "aura": "#A78BFA", "mist": "#C4B5FD", "haze": "#EDE9FE"
+    },
+    "accent": {
+      "spark": "#F97316", "ember": "#FB923C", "glow": "#FDB274", "dawn": "#FED7AA", "pale": "#FFF7ED"
+    },
+    "tag": {
+      "musica": "#FF6B9D", "cibo_drink": "#FFB347", "cultura_arte": "#7FDBFF", "sport_outdoor": "#39D353",
+      "tech_creativita": "#00CED1", "nightlife_sociale": "#FF4757", "viaggi_lifestyle": "#FFA502", "interessi_locali": "#A29BFE"
+    },
+    "semantic": { "success": "#39D353", "warning": "#FFA502", "error": "#FF4757" }
+  },
+  "font": {
+    "heading": { "family": "Nunito", "weights": [600, 700, 800, 900] },
+    "body": { "family": "Nunito Sans", "weights": [300, 400, 600] }
+  },
+  "typeScale": {
+    "display": { "family": "heading", "weight": 800, "size": 48, "tracking": -1 },
+    "h1": { "family": "heading", "weight": 800, "size": 32, "tracking": -0.5 },
+    "h2": { "family": "heading", "weight": 700, "size": 24 },
+    "h3": { "family": "heading", "weight": 700, "size": 20 },
+    "h4": { "family": "heading", "weight": 600, "size": 18 },
+    "bodyL": { "family": "body", "weight": 400, "size": 16, "lineHeight": 1.6 },
+    "bodyM": { "family": "body", "weight": 400, "size": 14, "lineHeight": 1.6 },
+    "bodyS": { "family": "body", "weight": 400, "size": 12, "lineHeight": 1.5 },
+    "label": { "family": "heading", "weight": 700, "size": 13 },
+    "caption": { "family": "body", "weight": 600, "size": 11, "tracking": 2, "uppercase": true }
+  },
+  "spacing": [4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80],
+  "radius": { "chip": 20, "button": 14, "card": 16, "modal": 20, "input": 12 },
+  "shadow": {
+    "card": "0 2px 8px rgba(0,0,0,0.3)",
+    "glowViolet": "0 4px 20px rgba(108,99,255,0.4)"
+  },
+  "motion": {
+    "micro": [100, 150], "short": [200, 300], "medium": [300, 500],
+    "radarBreathing": 2500, "wavePassive": 3000, "waveActive": 2000, "bubbleFloat": 4000, "unblur": 800,
+    "matchExplosion": { "launch": 300, "collision": 150, "burst": 500, "slideChat": 400 }
+  }
+}

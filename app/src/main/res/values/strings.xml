@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AntiTinder</string>
+    <string name="app_description">Connessioni reali basate su affinità, non su foto.</string>
+    <!-- Permission rationale strings -->
+    <string name="bluetooth_permission_rationale">AntiTinder ha bisogno del Bluetooth per rilevare utenti nelle vicinanze con interessi comuni. Nessun dato personale viene trasmesso.</string>
+    <string name="location_permission_rationale">La posizione è necessaria per il radar di prossimità. Non viene mai salvata né condivisa.</string>
+    <string name="camera_permission_rationale">La fotocamera è necessaria per scattare la tua foto profilo.</string>
+    <string name="notification_channel_radar">Radar AntiTinder</string>
+    <string name="notification_channel_chat">Chat AntiTinder</string>
+    <string name="notification_channel_offers">Offerte nelle vicinanze</string>
+</resources>

@@ -33,12 +33,11 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     if (barcode?.rawValue == null) return;
 
     final raw = barcode!.rawValue!;
-    // Formato atteso: antitinder://coupon/{coupon_id}
-    if (raw.startsWith('antitinder://coupon/')) {
-      final couponId = raw.replaceFirst('antitinder://coupon/', '');
+    // Formato V16: wid://coupon/<token firmato> — il payload completo va al backend
+    if (raw.startsWith('wid://coupon/')) {
       setState(() {
         _scanning = false;
-        _scannedCouponId = couponId;
+        _scannedCouponId = raw;
       });
       _controller.stop();
     }
@@ -56,10 +55,21 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     setState(() => _isValidating = true);
     try {
       final result = await ref.read(merchantApiProvider).validateCoupon(
-        couponId: _scannedCouponId!,
+        qrPayload: _scannedCouponId!,
         receiptValue: receipt,
       );
-      setState(() => _validationResult = result);
+      // Esito V16: green = valido · orange = già usato (7 gg) · red = non valido
+      if (result['result'] == 'green') {
+        setState(() => _validationResult = result);
+      } else if (mounted) {
+        final isOrange = result['result'] == 'orange';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['reason']?.toString() ?? 'Coupon non valido'),
+            backgroundColor: isOrange ? const Color(0xFFFFA502) : const Color(0xFFFF4757),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -199,7 +209,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                   const Text('QR valido!',
                     style: TextStyle(color: Color(0xFF00FF88),
                         fontSize: 16, fontWeight: FontWeight.w800)),
-                  Text('Coupon: ${_scannedCouponId!.substring(0, 8)}...',
+                  Text('QR wid rilevato',
                     style: TextStyle(color: Colors.white38, fontSize: 12)),
                 ],
               )),
@@ -234,30 +244,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
 
           const SizedBox(height: 12),
 
-          // Preview commissione
-          if (_receiptController.text.isNotEmpty)
-            Builder(builder: (_) {
-              final val = double.tryParse(_receiptController.text.replaceAll(',', '.'));
-              if (val == null) return const SizedBox.shrink();
-              final commission = val * 0.15;
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF6B35).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Commissione piattaforma (15%)',
-                      style: TextStyle(color: Colors.white54, fontSize: 13)),
-                    Text('- €${commission.toStringAsFixed(2)}',
-                      style: const TextStyle(color: Color(0xFFFF6B35),
-                          fontWeight: FontWeight.w700)),
-                  ],
-                ),
-              );
-            }),
+          // La commissione dipende dal tier del locale ed è calcolata dal server
+          const Text('Commissione: Bronze 18% · Silver 15% · Gold 12% (post-match −3%)',
+            style: TextStyle(color: Colors.white54, fontSize: 13)),
 
           const Spacer(),
 
@@ -286,7 +275,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     final r = _validationResult!;
     final commission = r['commission_charged'] ?? '0.00';
     final newBalance = r['new_wallet_balance'] ?? '—';
-    final walletWarning = r['wallet_warning'] as bool? ?? false;
+    final walletWarning = r['wallet_low_balance'] as bool? ?? false;
 
     return Padding(
       padding: const EdgeInsets.all(24),

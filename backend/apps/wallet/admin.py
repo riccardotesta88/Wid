@@ -1,12 +1,12 @@
 from django.contrib import admin
+
 from .models import MerchantWallet, WalletTransaction
 
 
 @admin.register(MerchantWallet)
 class WalletAdmin(admin.ModelAdmin):
-    list_display = ["merchant", "balance", "is_active", "is_blocked", "total_deposited"]
-    list_filter = ["is_active", "is_blocked"]
-    readonly_fields = ["total_deposited", "total_commissions_paid"]
+    list_display = ["merchant", "balance", "total_deposited", "total_commissions_paid", "updated_at"]
+    readonly_fields = ["balance", "total_deposited", "total_commissions_paid"]
 
 
 @admin.register(WalletTransaction)

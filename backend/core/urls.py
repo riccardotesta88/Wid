@@ -1,5 +1,5 @@
 """
-AntiTinder — URL Routing Principale
+wid — URL Routing Principale
 Tutti gli endpoint REST sono prefissati con /api/v1/
 """
 
@@ -7,18 +7,14 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-    TokenBlacklistView,
-)
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 
 # ─────────────────────────────────────────────────────────────────────────────
 # API v1
 # ─────────────────────────────────────────────────────────────────────────────
 api_v1_patterns = [
     # ── Autenticazione JWT ──────────────────
-    path("auth/token/",         TokenObtainPairView.as_view(),  name="token_obtain_pair"),
+    # Login con password NON esposto: l'identità passa solo da OTP (users/auth/otp/*)
     path("auth/token/refresh/", TokenRefreshView.as_view(),     name="token_refresh"),
     path("auth/token/logout/",  TokenBlacklistView.as_view(),   name="token_blacklist"),
 

@@ -1,97 +1,63 @@
 """
-AntiTinder — Affinity Engine
-Calcola l'indice di affinità tra due profili basandosi sui vettori dei tag.
-Design: Jaccard Similarity + peso per categoria
+wid — Motore di affinità (logica ibrida V16, ADR-0001).
+
+- La soglia di match usa il Jaccard PURO sui tag: |A ∩ B| / |A ∪ B| >= 0.60.
+- I pesi delle macro-categorie (TagMacro.ui_weight) NON toccano la soglia:
+  servono solo a ordinare i tag condivisi mostrati nella nuvola UI.
+
+calculate_affinity / rank_shared_tags sono pure (nessuna query) e testabili da sole.
 """
+from __future__ import annotations
 
-import logging
-from typing import List
-from uuid import UUID
-from apps.users.models import Tag
+from dataclasses import dataclass
+from typing import Iterable, Mapping, Sequence
 
-logger = logging.getLogger("apps")
-
-# Pesi per categoria — alcune affinità valgono di più
-CATEGORY_WEIGHTS = {
-    "music":   1.5,
-    "food":    1.3,
-    "sport":   1.2,
-    "travel":  1.2,
-    "art":     1.1,
-    "tech":    1.0,
-    "cinema":  1.0,
-    "social":  0.9,
-    "other":   0.8,
-}
+from django.conf import settings
 
 
-def calculate_affinity(tags_a: List[UUID], tags_b: List[UUID]) -> tuple[float, List[UUID]]:
-    """
-    Calcola l'indice di affinità tra due utenti.
+@dataclass(frozen=True)
+class AffinityResult:
+    jaccard: float                 # 0..1, arrotondato a 4 decimali
+    shared_tag_ids: frozenset[str]
+    passes_threshold: bool
 
-    Args:
-        tags_a: Lista UUID dei tag dell'utente A
-        tags_b: Lista UUID dei tag dell'utente B
 
-    Returns:
-        tuple: (affinity_score float 0-1, shared_tag_ids list)
-    """
-    set_a = set(str(t) for t in tags_a)
-    set_b = set(str(t) for t in tags_b)
-
+def calculate_affinity(tags_a: Iterable[object], tags_b: Iterable[object], threshold: float | None = None) -> AffinityResult:
+    if threshold is None:
+        threshold = settings.BLE_AFFINITY_THRESHOLD
+    set_a = {str(t) for t in tags_a}
+    set_b = {str(t) for t in tags_b}
     if not set_a or not set_b:
-        return 0.0, []
-
-    shared_ids = set_a & set_b
-    union_ids = set_a | set_b
-
-    if not shared_ids:
-        return 0.0, []
-
-    # Jaccard base
-    jaccard = len(shared_ids) / len(union_ids)
-
-    # Boost per tag in categorie ad alto peso
-    try:
-        shared_tags = Tag.objects.filter(id__in=shared_ids)
-        weighted_sum = sum(
-            CATEGORY_WEIGHTS.get(tag.category, 1.0)
-            for tag in shared_tags
-        )
-        weight_avg = weighted_sum / len(shared_ids) if shared_ids else 1.0
-    except Exception as e:
-        logger.warning(f"Affinity weight calculation error: {e}")
-        weight_avg = 1.0
-
-    # Score finale (normalizzato tra 0 e 1)
-    affinity_score = min(1.0, jaccard * weight_avg)
-
-    logger.debug(
-        f"Affinity: {len(shared_ids)} tag comuni / {len(union_ids)} totali "
-        f"= Jaccard {jaccard:.2f} * peso {weight_avg:.2f} = {affinity_score:.2f}"
-    )
-
-    return round(affinity_score, 4), [UUID(sid) for sid in shared_ids]
+        return AffinityResult(0.0, frozenset(), False)
+    shared = set_a & set_b
+    jaccard = len(shared) / len(set_a | set_b)
+    # confronto sul valore esatto (non arrotondato) per non creare falsi positivi
+    return AffinityResult(round(jaccard, 4), frozenset(shared), jaccard >= threshold)
 
 
-def get_top_shared_tags(shared_tag_ids: List[UUID], limit: int = 5) -> list:
-    """
-    Restituisce i tag condivisi più significativi da mostrare nella nuvola UI.
-    Ordinati per peso categoria decrescente.
-    """
-    tags = Tag.objects.filter(id__in=shared_tag_ids)
-    sorted_tags = sorted(
-        tags,
-        key=lambda t: CATEGORY_WEIGHTS.get(t.category, 1.0),
-        reverse=True
-    )
-    return [
+def rank_shared_tags(tags: Sequence[Mapping[str, object]], limit: int = 5) -> list[Mapping[str, object]]:
+    """Ordina per peso macro decrescente, poi per nome. Ogni tag ha 'name' e 'ui_weight'."""
+    return sorted(tags, key=lambda t: (-float(t.get("ui_weight", 1) or 1), str(t.get("name", ""))))[:limit]
+
+
+def get_top_shared_tags(shared_tag_ids: Iterable[object], limit: int = 5) -> list[dict]:
+    """Versione API: legge i tag condivisi e restituisce i top N per la nuvola UI."""
+    from apps.users.models import Tag
+
+    tags = Tag.objects.filter(id__in=[str(t) for t in shared_tag_ids]).select_related("category__macro")
+    payload = [
         {
             "id": str(t.id),
+            "slug": t.slug,
             "name": t.name,
-            "display_name": t.display_name,
             "emoji": t.emoji,
-            "category": t.category,
+            "macro": t.category.macro.slug,
+            "color_hex": t.category.macro.color_hex,
+            "ui_weight": float(t.category.macro.ui_weight),
         }
-        for t in sorted_tags[:limit]
+        for t in tags
     ]
+    ranked = rank_shared_tags(payload, limit)
+    for item in ranked:
+        item.pop("ui_weight", None)
+    return list(ranked)

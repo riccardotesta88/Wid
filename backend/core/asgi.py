@@ -1,5 +1,5 @@
 """
-AntiTinder — ASGI Configuration
+wid — ASGI Configuration
 Supporto per connessioni asincrone (WebSocket, HTTP/2).
 """
 

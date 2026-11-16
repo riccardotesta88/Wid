@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""AntiTinder — Django management utility."""
+"""wid — Django management utility."""
 import os
 import sys
 

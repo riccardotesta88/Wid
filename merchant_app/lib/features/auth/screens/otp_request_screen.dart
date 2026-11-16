@@ -68,7 +68,7 @@ class _MerchantOTPRequestScreenState
                   child: const Icon(Icons.store, color: Colors.white, size: 24),
                 ),
                 const SizedBox(width: 12),
-                const Text('AntiTinder\nMerchant',
+                const Text('wid\nmerchant',
                   style: TextStyle(color: Colors.white, fontSize: 18,
                       fontWeight: FontWeight.w800, height: 1.2)),
               ]).animate().fadeIn(duration: 500.ms),

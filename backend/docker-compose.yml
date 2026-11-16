@@ -1,22 +1,20 @@
-version: "3.9"
-
 services:
   # ──────────────────────────────────────────
   # PostgreSQL — dati strutturati (profili, wallet, coupon)
   # ──────────────────────────────────────────
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: antitinder_postgres
+    container_name: wid_postgres
     environment:
-      POSTGRES_DB: antitinder_db
-      POSTGRES_USER: antitinder_user
-      POSTGRES_PASSWORD: antitinder_pass
+      POSTGRES_DB: wid_db
+      POSTGRES_USER: wid_user
+      POSTGRES_PASSWORD: wid_pass
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U antitinder_user -d antitinder_db"]
+      test: ["CMD-SHELL", "pg_isready -U wid_user -d wid_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,12 +23,15 @@ services:
   # MongoDB — log radar, metadati dinamici
   # ──────────────────────────────────────────
   mongodb:
-    image: mongo:7.0
-    container_name: antitinder_mongo
+    # V16: MongoDB solo oltre 500k eventi/giorno → avvio opzionale con
+    #   docker compose --profile mongo up
+    profiles: ["mongo"]
+    image: mongo:7
+    container_name: wid_mongo
     environment:
-      MONGO_INITDB_ROOT_USERNAME: antitinder_user
-      MONGO_INITDB_ROOT_PASSWORD: antitinder_pass
-      MONGO_INITDB_DATABASE: antitinder_logs
+      MONGO_INITDB_ROOT_USERNAME: wid_user
+      MONGO_INITDB_ROOT_PASSWORD: wid_pass
+      MONGO_INITDB_DATABASE: wid_logs
     ports:
       - "27017:27017"
     volumes:
@@ -45,15 +46,15 @@ services:
   # Redis — caching, sessioni, code MQTT
   # ──────────────────────────────────────────
   redis:
-    image: redis:7.2-alpine
-    container_name: antitinder_redis
-    command: redis-server --requirepass antitinder_redis_pass
+    image: redis:alpine
+    container_name: wid_redis
+    command: redis-server --requirepass wid_redis_pass
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "antitinder_redis_pass", "ping"]
+      test: ["CMD", "redis-cli", "-a", "wid_redis_pass", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -62,8 +63,8 @@ services:
   # Eclipse Mosquitto — MQTT Broker
   # ──────────────────────────────────────────
   mosquitto:
-    image: eclipse-mosquitto:2.0
-    container_name: antitinder_mosquitto
+    image: eclipse-mosquitto:openssl
+    container_name: wid_mosquitto
     ports:
       - "1883:1883"   # MQTT standard
       - "9001:9001"   # WebSocket (per client web futuri)
@@ -72,7 +73,7 @@ services:
       - ./mosquitto/data:/mosquitto/data
       - ./mosquitto/log:/mosquitto/log
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t test -m ping -u antitinder -P mqtt_pass || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t test -m ping -u wid -P mqtt_pass || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -84,18 +85,23 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: antitinder_django
+    container_name: wid_django
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
-    environment:
+    # Solo sviluppo: credenziali di comodo. In produzione → secret manager (M03).
+    environment: &django_env
       - DJANGO_SETTINGS_MODULE=core.settings
-      - DATABASE_URL=postgres://antitinder_user:antitinder_pass@postgres:5432/antitinder_db
-      - MONGO_URI=mongodb://antitinder_user:antitinder_pass@mongodb:27017/antitinder_logs
-      - REDIS_URL=redis://:antitinder_redis_pass@redis:6379/0
+      - POSTGRES_DB=wid_db
+      - POSTGRES_USER=wid_user
+      - POSTGRES_PASSWORD=wid_pass
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - MONGO_ENABLED=False
+      - REDIS_URL=redis://:wid_redis_pass@redis:6379/0
       - MQTT_HOST=mosquitto
       - MQTT_PORT=1883
-      - MQTT_USER=antitinder
+      - MQTT_USER=wid
       - MQTT_PASS=mqtt_pass
       - SECRET_KEY=dev-secret-key-change-in-production
       - DEBUG=True
@@ -106,12 +112,28 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      mongodb:
-        condition: service_healthy
       redis:
         condition: service_healthy
       mosquitto:
         condition: service_started
+
+  celery:
+    build: .
+    container_name: wid_celery
+    command: celery -A core worker -l info
+    environment: *django_env
+    volumes:
+      - .:/app
+    depends_on: [django]
+
+  celery-beat:
+    build: .
+    container_name: wid_celery_beat
+    command: celery -A core beat -l info
+    environment: *django_env
+    volumes:
+      - .:/app
+    depends_on: [django]
 
 volumes:
   postgres_data:

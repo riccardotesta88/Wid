@@ -1,0 +1,307 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="DjangoUnresolvedUrlInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyArgumentEqualDefaultInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyAugmentAssignmentInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyBehaveInspection" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyClassicStyleClassInspection" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyCompatibilityInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ourVersions">
+        <value>
+          <list size="4">
+            <item index="0" class="java.lang.String" itemvalue="2.7" />
+            <item index="1" class="java.lang.String" itemvalue="3.6" />
+            <item index="2" class="java.lang.String" itemvalue="3.7" />
+            <item index="3" class="java.lang.String" itemvalue="3.8" />
+          </list>
+        </value>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyMandatoryEncodingInspection" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyMissingOrEmptyDocstringInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyMissingTypeHintsInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="asgiref" />
+          <option value="astroid" />
+          <option value="asttokens" />
+          <option value="attrs" />
+          <option value="autopep8" />
+          <option value="backcall" />
+          <option value="bullet" />
+          <option value="charset-normalizer" />
+          <option value="coreapi" />
+          <option value="coreschema" />
+          <option value="defusedxml" />
+          <option value="django-allauth" />
+          <option value="django-auth-adfs" />
+          <option value="django-js-asset" />
+          <option value="django-mptt" />
+          <option value="django-polymorphic" />
+          <option value="django-rest-polymorphic" />
+          <option value="django-silk" />
+          <option value="drf-spectacular" />
+          <option value="elementpath" />
+          <option value="executing" />
+          <option value="gnureadline" />
+          <option value="gprof2dot" />
+          <option value="inflection" />
+          <option value="isort" />
+          <option value="itypes" />
+          <option value="jedi" />
+          <option value="jsonschema" />
+          <option value="lazy-object-proxy" />
+          <option value="matplotlib-inline" />
+          <option value="mccabe" />
+          <option value="oauthlib" />
+          <option value="openapi-codec" />
+          <option value="packaging" />
+          <option value="parso" />
+          <option value="Pillow" />
+          <option value="platformdirs" />
+          <option value="progressbar2" />
+          <option value="psycopg2-binary" />
+          <option value="pure-eval" />
+          <option value="pycodestyle" />
+          <option value="pyjq" />
+          <option value="pylint" />
+          <option value="pyOpenSSL" />
+          <option value="pyotp" />
+          <option value="pyrsistent" />
+          <option value="pysaml2" />
+          <option value="python-decouple" />
+          <option value="python-json-logger" />
+          <option value="python-utils" />
+          <option value="python3-openid" />
+          <option value="qrcode" />
+          <option value="requests-oauthlib" />
+          <option value="ruamel.yaml" />
+          <option value="ruamel.yaml.clib" />
+          <option value="simplejson" />
+          <option value="stack-data" />
+          <option value="toml" />
+          <option value="twilio" />
+          <option value="typing_extensions" />
+          <option value="Unidecode" />
+          <option value="uritemplate" />
+          <option value="wrapt" />
+          <option value="xmlschema" />
+          <option value="aiohttp" />
+          <option value="aiohttp-retry" />
+          <option value="aiosignal" />
+          <option value="appnope" />
+          <option value="asn1crypto" />
+          <option value="async-timeout" />
+          <option value="backports.shutil-get-terminal-size" />
+          <option value="certifi" />
+          <option value="cffi" />
+          <option value="chardet" />
+          <option value="crypto" />
+          <option value="cryptography" />
+          <option value="cx_Oracle" />
+          <option value="decorator" />
+          <option value="dill" />
+          <option value="Django" />
+          <option value="django-auth-ldap" />
+          <option value="django-cookies-samesite" />
+          <option value="django-cors-headers" />
+          <option value="django-filter" />
+          <option value="djangorestframework" />
+          <option value="djangorestframework-simplejwt" />
+          <option value="enum34" />
+          <option value="exceptiongroup" />
+          <option value="frozenlist" />
+          <option value="hashids" />
+          <option value="idna" />
+          <option value="ipython" />
+          <option value="ipython-genutils" />
+          <option value="itsdangerous" />
+          <option value="Jinja2" />
+          <option value="jq" />
+          <option value="jsonfield" />
+          <option value="jsonschema-specifications" />
+          <option value="Markdown" />
+          <option value="MarkupSafe" />
+          <option value="multidict" />
+          <option value="Naked" />
+          <option value="nh3" />
+          <option value="pathlib2" />
+          <option value="pexpect" />
+          <option value="pickleshare" />
+          <option value="pillow" />
+          <option value="prompt-toolkit" />
+          <option value="ptyprocess" />
+          <option value="pyasn1" />
+          <option value="pyasn1-modules" />
+          <option value="pycparser" />
+          <option value="pycryptodome" />
+          <option value="Pygments" />
+          <option value="PyJWT" />
+          <option value="pypng" />
+          <option value="python-dateutil" />
+          <option value="python-ldap" />
+          <option value="python-logstash" />
+          <option value="pytz" />
+          <option value="PyYAML" />
+          <option value="referencing" />
+          <option value="requests" />
+          <option value="rpds-py" />
+          <option value="scandir" />
+          <option value="setuptools" />
+          <option value="shellescape" />
+          <option value="simplegeneric" />
+          <option value="six" />
+          <option value="sqlparse" />
+          <option value="tomli" />
+          <option value="tomlkit" />
+          <option value="traitlets" />
+          <option value="ua-parser" />
+          <option value="urllib3" />
+          <option value="wcwidth" />
+          <option value="yarl" />
+          <option value="pytest-django" />
+          <option value="django-admin" />
+          <option value="excel-base" />
+          <option value="django-excel-base" />
+          <option value="django-excel-response2" />
+          <option value="screen" />
+          <option value="cx-Oracle" />
+          <option value="pycrypto" />
+          <option value="amqp" />
+          <option value="annotated-types" />
+          <option value="anyio" />
+          <option value="appdirs" />
+          <option value="Babel" />
+          <option value="bcrypt" />
+          <option value="beautifulsoup4" />
+          <option value="billiard" />
+          <option value="bs4" />
+          <option value="cached-property" />
+          <option value="cachetools" />
+          <option value="celery" />
+          <option value="Cerberus" />
+          <option value="click" />
+          <option value="click-didyoumean" />
+          <option value="click-plugins" />
+          <option value="click-repl" />
+          <option value="coverage" />
+          <option value="crispy-bootstrap4" />
+          <option value="cssselect" />
+          <option value="cssutils" />
+          <option value="dataclasses" />
+          <option value="Deprecated" />
+          <option value="django-admin-flexselect" />
+          <option value="django-adminplus" />
+          <option value="django-appconf" />
+          <option value="django-cache-fallback" />
+          <option value="django-celery-results" />
+          <option value="django-compress" />
+          <option value="django-compressor" />
+          <option value="django-cprofile-middleware" />
+          <option value="django-crispy-forms" />
+          <option value="django-cryptography" />
+          <option value="django-debug-toolbar" />
+          <option value="django-fernet-fields-v2" />
+          <option value="django-jenkins" />
+          <option value="django-jsonify" />
+          <option value="django-redis" />
+          <option value="django-six" />
+          <option value="djangorestframework-csv" />
+          <option value="djangorestframework-xml" />
+          <option value="dnspython" />
+          <option value="docx-mailmerge" />
+          <option value="docxcompose" />
+          <option value="docxtpl" />
+          <option value="elastic-transport" />
+          <option value="elasticsearch" />
+          <option value="envoy" />
+          <option value="filetype" />
+          <option value="ftputil" />
+          <option value="glob2" />
+          <option value="h11" />
+          <option value="h2" />
+          <option value="hpack" />
+          <option value="html5lib" />
+          <option value="httpcore" />
+          <option value="httpx" />
+          <option value="humanize" />
+          <option value="huTools" />
+          <option value="hyper" />
+          <option value="hyperframe" />
+          <option value="importlib-metadata" />
+          <option value="ipdb" />
+          <option value="IPTCInfo3" />
+          <option value="isoweek" />
+          <option value="jsonpath" />
+          <option value="kolo" />
+          <option value="kombu" />
+          <option value="lxml" />
+          <option value="msgpack" />
+          <option value="ordereddict" />
+          <option value="paramiko" />
+          <option value="pdf2image" />
+          <option value="premailer" />
+          <option value="prometheus-client" />
+          <option value="pydantic" />
+          <option value="pydantic_core" />
+          <option value="pyfcm" />
+          <option value="pygit2" />
+          <option value="pymongo" />
+          <option value="PyNaCl" />
+          <option value="pypandoc" />
+          <option value="PyPDF2" />
+          <option value="pysftp" />
+          <option value="python-barcode" />
+          <option value="python-crontab" />
+          <option value="python-docx" />
+          <option value="python-xmp-toolkit" />
+          <option value="pyzbar" />
+          <option value="raven" />
+          <option value="rcssmin" />
+          <option value="redis" />
+          <option value="requests-toolbelt" />
+          <option value="rjsmin" />
+          <option value="snakeviz" />
+          <option value="sniffio" />
+          <option value="soupsieve" />
+          <option value="termcolor" />
+          <option value="TimeConvert" />
+          <option value="toolz" />
+          <option value="tornado" />
+          <option value="tzdata" />
+          <option value="tzlocal" />
+          <option value="ujson" />
+          <option value="ulid-py" />
+          <option value="unicodecsv" />
+          <option value="vine" />
+          <option value="webencodings" />
+          <option value="xlrd" />
+          <option value="XlsxWriter" />
+          <option value="xlutils" />
+          <option value="xlwt" />
+          <option value="xmldict" />
+          <option value="xmltodict" />
+          <option value="zipp" />
+          <option value="pdfminer.six" />
+          <option value="pypdf" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyPep8NamingInspection" enabled="true" level="WEAK WARNING" enabled_by_default="true">
+      <option name="ignoredErrors">
+        <list>
+          <option value="N814" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyUnresolvedReferencesInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredIdentifiers">
+        <list>
+          <option value="tests.V4.sanitizer.v0.test_sanitize_api.WebDynamicTestBase" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>

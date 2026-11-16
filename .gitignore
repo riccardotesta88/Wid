@@ -1,0 +1,38 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/local.properties
+GeneratedPluginRegistrant.java
+
+# Signing keys — never commit
+key.properties
+*.jks
+*.keystore
+
+# ── wid: segreti e file generati ───────────────────────
+.env
+**/.env
+*.pem
+upload-keystore.jks
+**/key.properties
+**/local.properties
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/staticfiles/
+backend/media/
+backend/mosquitto/data/
+backend/mosquitto/log/
+# Flutter
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/ios/Pods/
+**/ios/Flutter/ephemeral/
+# IDE / OS
+.DS_Store
+.idea/workspace.xml
+.claude/settings.local.json

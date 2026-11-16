@@ -152,7 +152,7 @@ class _OTPRequestScreenState extends ConsumerState<OTPRequestScreen> {
         ),
         const SizedBox(width: 12),
         const Text(
-          'AntiTinder',
+          'wid',
           style: TextStyle(
             color: Colors.white,
             fontSize: 22,

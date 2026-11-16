@@ -1,5 +1,5 @@
-name: antitinder_consumer
-description: AntiTinder — App Consumer (Radar, Chat, Profilo)
+name: wid_consumer
+description: wid — App Consumer (Radar, Chat, Profilo)
 version: 1.0.0+1
 publish_to: none
 

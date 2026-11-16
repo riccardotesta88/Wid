@@ -1,50 +1,107 @@
 """
-AntiTinder — Users Serializers
+wid — Users Serializers
 """
-
-import random
-import string
-from datetime import timedelta
+from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
-from .models import User, Profile, Tag, OTPVerification
+
+from .models import Profile, Report, Tag, TagMacro, User
+from .services import get_or_create_user, normalize_phone, verify_otp
 
 
 class TagSerializer(serializers.ModelSerializer):
+    macro = serializers.CharField(source="category.macro.slug", read_only=True)
+    macro_name = serializers.CharField(source="category.macro.name", read_only=True)
+    color_hex = serializers.CharField(source="category.macro.color_hex", read_only=True)
+    category = serializers.CharField(source="category.slug", read_only=True)
+
     class Meta:
         model = Tag
-        fields = ["id", "name", "display_name", "category", "emoji"]
+        fields = ["id", "slug", "name", "emoji", "category", "macro", "macro_name", "color_hex"]
+
+
+class TagMacroSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TagMacro
+        fields = ["slug", "name", "color_hex", "icon_name"]
 
 
 class ProfileSerializer(serializers.ModelSerializer):
     tags = TagSerializer(many=True, read_only=True)
-    tag_ids = serializers.ListField(
-        child=serializers.UUIDField(), write_only=True, required=False
-    )
+    tag_ids = serializers.ListField(child=serializers.UUIDField(), write_only=True, required=False)
     age = serializers.ReadOnlyField()
+    radar_active = serializers.ReadOnlyField()
+    is_complete = serializers.ReadOnlyField()
+    age_confirmed = serializers.BooleanField(write_only=True, required=False)
+    dating_prefs_consent = serializers.BooleanField(write_only=True, required=False)
     photo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
         fields = [
-            "id", "display_name", "bio", "birth_date", "gender", "seeking",
-            "photo_url", "photo_blur_level", "tags", "tag_ids",
-            "radar_active", "radar_range_meters", "is_visible",
-            "created_at", "updated_at", "age",
+            "id", "nickname", "bio", "birth_date", "age", "age_confirmed",
+            "photo_url", "tags", "tag_ids",
+            "intent_mode", "radar_mode", "radar_active",
+            "gender", "seeking", "dating_prefs_consent", "dating_prefs_consent_at",
+            "reputation_score", "ban_status", "badge_founder", "is_complete",
+            "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "photo_blur_level", "created_at", "updated_at"]
+        read_only_fields = [
+            "id", "radar_mode", "dating_prefs_consent_at", "reputation_score",
+            "ban_status", "badge_founder", "created_at", "updated_at",
+        ]
 
     def get_photo_url(self, obj):
-        """Restituisce URL foto solo se blur < 100 (qualche sblocco avvenuto)."""
-        if obj.photo and obj.photo_blur_level < 100:
-            request = self.context.get("request")
-            if request:
-                return request.build_absolute_uri(obj.photo.url)
+        """La propria foto è sempre visibile a sé stessi; agli altri decide il layer (chat)."""
+        request = self.context.get("request")
+        if obj.photo and request and request.user == obj.user:
+            return request.build_absolute_uri(obj.photo.url)
         return None
+
+    def validate_tag_ids(self, value):
+        unique = list(dict.fromkeys(value))
+        if not settings.TAGS_MIN_PER_USER <= len(unique) <= settings.TAGS_MAX_PER_USER:
+            raise serializers.ValidationError(
+                f"Seleziona da {settings.TAGS_MIN_PER_USER} a {settings.TAGS_MAX_PER_USER} tag."
+            )
+        if Tag.objects.filter(id__in=unique, is_active=True).count() != len(unique):
+            raise serializers.ValidationError("Uno o più tag non sono validi.")
+        return unique
+
+    def validate(self, attrs):
+        birth_date = attrs.get("birth_date", getattr(self.instance, "birth_date", None))
+        if attrs.get("age_confirmed"):
+            if not birth_date:
+                raise serializers.ValidationError({"birth_date": "Data di nascita obbligatoria."})
+            probe = Profile(birth_date=birth_date)
+            if (probe.age or 0) < settings.MIN_AGE_YEARS:
+                raise serializers.ValidationError({"birth_date": "wid è riservata ai maggiorenni."})
+        return attrs
 
     def update(self, instance, validated_data):
         tag_ids = validated_data.pop("tag_ids", None)
+        age_confirmed = validated_data.pop("age_confirmed", None)
+        consent = validated_data.pop("dating_prefs_consent", None)
+
+        if age_confirmed:
+            instance.age_verified_at = timezone.now()
+        if "birth_date" in validated_data and not age_confirmed:
+            instance.age_verified_at = None  # data cambiata: serve nuova dichiarazione
+
+        if consent is True:
+            instance.dating_prefs_consent_at = timezone.now()
+        elif consent is False:
+            # Revoca consenso art. 9: cancellazione immediata dei dati collegati
+            instance.dating_prefs_consent_at = None
+            instance.gender = ""
+            instance.seeking = ""
+            validated_data.pop("gender", None)
+            validated_data.pop("seeking", None)
+        if instance.dating_prefs_consent_at is None and consent is not True:
+            validated_data.pop("gender", None)
+            validated_data.pop("seeking", None)
+
         instance = super().update(instance, validated_data)
         if tag_ids is not None:
             instance.tags.set(tag_ids)
@@ -56,62 +113,34 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "phone_number", "is_merchant", "date_joined", "profile"]
-        read_only_fields = ["id", "date_joined"]
+        fields = ["id", "phone_number", "auth_provider", "is_merchant", "date_joined", "profile"]
+        read_only_fields = fields
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AUTENTICAZIONE OTP
+# OTP
 # ─────────────────────────────────────────────────────────────────────────────
-
 class OTPRequestSerializer(serializers.Serializer):
-    """Step 1: richiedi OTP via SMS."""
     phone_number = serializers.CharField(max_length=20)
 
     def validate_phone_number(self, value):
-        # Normalizzazione base (rimuove spazi)
-        return value.replace(" ", "").strip()
-
-    def create_otp(self) -> str:
-        phone = self.validated_data["phone_number"]
-        code = "".join(random.choices(string.digits, k=6))
-        expires_at = timezone.now() + timedelta(minutes=5)
-
-        OTPVerification.objects.create(
-            phone_number=phone,
-            otp_code=code,
-            expires_at=expires_at,
-        )
-        return code
+        phone = normalize_phone(value)
+        if len(phone.lstrip("+")) < 8:
+            raise serializers.ValidationError("Numero non valido.")
+        return phone
 
 
 class OTPVerifySerializer(serializers.Serializer):
-    """Step 2: verifica OTP e restituisce JWT tokens."""
     phone_number = serializers.CharField(max_length=20)
-    otp_code = serializers.CharField(max_length=6)
+    otp_code = serializers.RegexField(r"^\d{6}$")
 
     def validate(self, data):
-        phone = data["phone_number"].replace(" ", "").strip()
-        code = data["otp_code"]
-
-        otp = OTPVerification.objects.filter(
-            phone_number=phone,
-            otp_code=code,
-            is_used=False,
-        ).order_by("-created_at").first()
-
-        if not otp or not otp.is_valid():
+        phone = normalize_phone(data["phone_number"])
+        if not verify_otp(phone, data["otp_code"]):
             raise serializers.ValidationError("Codice OTP non valido o scaduto.")
-
-        otp.is_used = True
-        otp.save()
-
-        # Crea o recupera l'utente
-        user, created = User.objects.get_or_create(phone_number=phone)
-        if created:
-            # Crea profilo vuoto
-            Profile.objects.create(user=user, display_name=f"User_{str(user.id)[:8]}")
-
+        user, created = get_or_create_user(phone)
+        if not user.is_active:
+            raise serializers.ValidationError("Account disattivato.")
         data["user"] = user
         data["is_new_user"] = created
         return data
@@ -124,3 +153,13 @@ class OTPVerifySerializer(serializers.Serializer):
             "refresh": str(refresh),
             "is_new_user": self.validated_data["is_new_user"],
         }
+
+
+class ReportSerializer(serializers.Serializer):
+    user_id = serializers.UUIDField()
+    category = serializers.ChoiceField(choices=Report.CATEGORIES)
+    context = serializers.ChoiceField(choices=Report.CONTEXTS)
+
+
+class BlockSerializer(serializers.Serializer):
+    user_id = serializers.UUIDField()

@@ -6,9 +6,9 @@
     <key>CFBundleIdentifier</key>
     <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleName</key>
-    <string>AT Merchant</string>
+    <string>wid merchant</string>
     <key>CFBundleDisplayName</key>
-    <string>AntiTinder Merchant</string>
+    <string>wid merchant</string>
     <key>CFBundleVersion</key>
     <string>$(FLUTTER_BUILD_NUMBER)</string>
     <key>CFBundleShortVersionString</key>
@@ -20,11 +20,11 @@
 
     <!-- ── Camera (Scanner QR) ──────────────────────────────────────────── -->
     <key>NSCameraUsageDescription</key>
-    <string>AntiTinder Merchant usa la fotocamera per scansionare i coupon QR dei clienti.</string>
+    <string>wid Merchant usa la fotocamera per scansionare i coupon QR dei clienti.</string>
 
     <!-- ── Localizzazione ───────────────────────────────────────────────── -->
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>AntiTinder Merchant usa la posizione per mostrare i lead clienti nella tua area.</string>
+    <string>wid Merchant usa la posizione per mostrare i lead clienti nella tua area.</string>
 
     <!-- ── Notifiche ─────────────────────────────────────────────────────── -->
     <key>UIBackgroundModes</key>

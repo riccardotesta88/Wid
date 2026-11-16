@@ -11,11 +11,11 @@ echo "Generazione file password Mosquitto..."
 # Crea file vuoto
 touch "$PASSWD_FILE"
 
-# Aggiungi utente 'antitinder' con password 'mqtt_pass'
+# Aggiungi utente 'wid' con password 'mqtt_pass'
 # In produzione: usa una password forte e aggiorna .env
 docker run --rm -v "$(pwd)/mosquitto/config:/mosquitto/config" \
   eclipse-mosquitto:2.0 \
-  mosquitto_passwd -b /mosquitto/config/passwd antitinder mqtt_pass
+  mosquitto_passwd -b /mosquitto/config/passwd wid mqtt_pass
 
 echo "File passwd creato in $PASSWD_FILE"
 echo "ATTENZIONE: cambia la password in produzione!"

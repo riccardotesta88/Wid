@@ -1,105 +1,131 @@
 """
-AntiTinder — Chat App Models
-Sessioni chat temporanee, sblocco progressivo foto, comando Cancella Tutto
-"""
+wid — Chat App Models
 
+ChatSession (T2 "connections"): metadati della connessione dopo il match.
+I contenuti dei messaggi NON sono mai salvati sul server (transito MQTT).
+EncounterHistory (T17): storico incontri, creato quando entrambi hanno scritto.
+"""
 import uuid
-from django.db import models
+from datetime import timedelta
+
 from django.conf import settings
+from django.db import models
 from django.utils import timezone
+
+from .scoring import blur_sigma, connection_score, unlock_layer
 
 
 class ChatSession(models.Model):
-    """
-    Sessione di chat temporanea tra due utenti dopo il match.
-    I messaggi transitano via MQTT — nessun contenuto persistito su DB.
-    Il DB tiene solo i metadati (contatori per unblur, stato sessione).
-    """
     STATUS_CHOICES = [
-        ("active",  "Attiva"),
-        ("wiped",   "Cancellata (Wipe)"),
-        ("expired", "Scaduta"),
-        ("closed",  "Chiusa"),
+        ("active", "Attiva"),
+        ("archived", "Archiviata (7 gg, solo sui device)"),
+        ("closed", "Chiusa"),
+        ("wiped", "Wipe totale"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     radar_session = models.OneToOneField(
-        "radar.RadarSession",
-        on_delete=models.CASCADE,
-        related_name="chat_session",
-        null=True, blank=True,
+        "radar.RadarSession", on_delete=models.SET_NULL, related_name="chat_session", null=True, blank=True
     )
-    user_a = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="chat_sessions_as_a"
-    )
-    user_b = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="chat_sessions_as_b"
-    )
-
+    user_a = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_sessions_as_a")
+    user_b = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_sessions_as_b")
+    intent_match = models.CharField(max_length=12, blank=True)
+    detection_mode = models.CharField(max_length=8, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="active")
 
-    # ── Contatori per Progressive Unblur ──────────────────────────────────
-    # Ogni 500 caratteri e ogni 10 minuti di co-presenza BLE riducono il blur
-    chars_sent_a = models.IntegerField(default=0)       # Caratteri inviati da A
-    chars_sent_b = models.IntegerField(default=0)       # Caratteri inviati da B
+    # ── Score di connessione (condiviso) ──────────────────────────────────
+    proximity_minutes = models.FloatField(default=0.0)
+    text_messages_count = models.PositiveIntegerField(default=0)    # solo messaggi validi (≥10 car)
+    audio_messages_count = models.PositiveIntegerField(default=0)   # solo audio validi (≥3 s)
+    connection_score = models.FloatField(default=0.0)
+    unlock_level = models.PositiveSmallIntegerField(default=1)      # 1–4
 
-    # Minuti di co-presenza nella stessa cella BLE
-    ble_copresence_minutes_a = models.FloatField(default=0.0)
-    ble_copresence_minutes_b = models.FloatField(default=0.0)
+    # Chi ha scritto almeno un messaggio (per storico e card offerta post-match)
+    a_has_written = models.BooleanField(default=False)
+    b_has_written = models.BooleanField(default=False)
 
-    # Livello di blur della foto (0=sbloccata, 100=max sfocatura)
-    blur_level_a = models.IntegerField(default=100)     # blur foto di B per A
-    blur_level_b = models.IntegerField(default=100)     # blur foto di A per B
+    # Layer 4: consenso esplicito bidirezionale entro 24h
+    layer4_consent_a_at = models.DateTimeField(null=True, blank=True)
+    layer4_consent_b_at = models.DateTimeField(null=True, blank=True)
 
-    # Metadati
+    # ── Tempi ─────────────────────────────────────────────────────────────
+    session_started_at = models.DateTimeField(auto_now_add=True)
+    last_interaction_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()                 # rolling: ultimo evento + 24h
+    reopen_window_until = models.DateTimeField(null=True, blank=True)  # +48h
+    archive_expires_at = models.DateTimeField(null=True, blank=True)   # +7 gg
+
     wipe_initiator = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True, blank=True,
-        related_name="wipe_initiated"
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     wiped_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = "chat_sessions"
+        db_table = "connections"
         indexes = [
             models.Index(fields=["user_a", "status"]),
             models.Index(fields=["user_b", "status"]),
+            models.Index(fields=["status", "expires_at"]),
         ]
 
     def __str__(self):
-        return f"Chat({self.user_a} <-> {self.user_b}, {self.status})"
+        return f"ChatSession({self.id}, {self.status})"
 
-    def get_other_user(self, user):
-        return self.user_b if user == self.user_a else self.user_a
+    # ── Helper ────────────────────────────────────────────────────────────
+    def involves(self, user) -> bool:
+        return user.pk in (self.user_a_id, self.user_b_id)
 
-    def calculate_blur_reduction(self, user) -> int:
-        """
-        Calcola la riduzione del blur per un utente basandosi sui contatori.
-        Ogni 500 caratteri = -5% blur
-        Ogni 10 min BLE co-presenza = -10% blur
-        """
-        if user == self.user_a:
-            chars = self.chars_sent_a
-            ble_min = self.ble_copresence_minutes_a
-        else:
-            chars = self.chars_sent_b
-            ble_min = self.ble_copresence_minutes_b
+    def is_a(self, user) -> bool:
+        return user.pk == self.user_a_id
 
-        char_steps = chars // settings.UNBLUR_CHARS_PER_STEP
-        ble_steps = int(ble_min // settings.UNBLUR_TIME_STEP_MINUTES)
+    def other(self, user):
+        return self.user_b if self.is_a(user) else self.user_a
 
-        reduction = (char_steps * 5) + (ble_steps * 10)
-        return min(reduction, 100)
+    @property
+    def both_have_written(self) -> bool:
+        return self.a_has_written and self.b_has_written
 
-    def update_blur_levels(self):
-        """Ricalcola e salva i livelli di blur per entrambi gli utenti."""
-        self.blur_level_a = max(0, 100 - self.calculate_blur_reduction(self.user_a))
-        self.blur_level_b = max(0, 100 - self.calculate_blur_reduction(self.user_b))
-        self.save(update_fields=["blur_level_a", "blur_level_b"])
+    @property
+    def mutual_layer4_consent(self) -> bool:
+        if not (self.layer4_consent_a_at and self.layer4_consent_b_at):
+            return False
+        window = timedelta(hours=settings.LAYER4_CONSENT_WINDOW_HOURS)
+        return abs(self.layer4_consent_a_at - self.layer4_consent_b_at) <= window
+
+    @property
+    def blur_sigma(self) -> float:
+        return 0.0 if self.unlock_level == 4 else blur_sigma(self.connection_score)
+
+    def touch(self) -> None:
+        """Ogni evento (messaggio, audio, ping BLE) estende la sessione di 24h."""
+        now = timezone.now()
+        self.last_interaction_at = now
+        self.expires_at = now + timedelta(hours=settings.SESSION_ROLLING_TIMEOUT_HOURS)
+
+    def recompute(self) -> None:
+        self.connection_score = connection_score(
+            self.proximity_minutes, self.text_messages_count, self.audio_messages_count
+        )
+        self.unlock_level = unlock_layer(self.connection_score, self.mutual_layer4_consent)
+
+
+class EncounterHistory(models.Model):
+    """Storico incontri (T17): una riga per utente. Nessun pulsante 'ricontatta'."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="encounters")
+    connection = models.ForeignKey(ChatSession, on_delete=models.SET_NULL, null=True, related_name="encounters")
+    other_user_nickname = models.CharField(max_length=30)   # snapshot al momento del match
+    matched_at = models.DateTimeField()
+    location_area = models.CharField(max_length=120, blank=True)  # quartiere (Nominatim, M07)
+    shared_tag_ids = models.JSONField(default=list)
+    unlock_level_reached = models.PositiveSmallIntegerField(default=1)
+    has_post_match_coupon = models.BooleanField(default=False)
+    visible_until = models.DateTimeField(null=True, blank=True)  # chiusura + 90 gg
+    is_visible = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "encounter_history"
+        ordering = ["-matched_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "connection"], name="unique_encounter_per_user")]

@@ -83,15 +83,17 @@ class MerchantApiClient {
   }
 
   // ── COUPON ──────────────────────────────────────────────────────────────
+  /// Restituisce sempre l'esito (anche orange/red, HTTP 409/422) invece di lanciare eccezione.
   Future<Map<String, dynamic>> validateCoupon({
-    required String couponId,
+    required String qrPayload,
     required double receiptValue,
   }) async {
-    final res = await _dio.post('/merchant/coupon/validate/', data: {
-      'coupon_id': couponId,
-      'receipt_value': receiptValue,
-    });
-    return res.data;
+    final res = await _dio.post(
+      '/merchant/coupon/validate/',
+      data: {'qr_payload': qrPayload, 'receipt_value': receiptValue},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    return Map<String, dynamic>.from(res.data as Map);
   }
 }
 

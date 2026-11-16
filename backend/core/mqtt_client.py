@@ -1,5 +1,5 @@
 """
-AntiTinder — MQTT Client Manager (paho-mqtt)
+wid — MQTT Client Manager (paho-mqtt)
 Gestisce la comunicazione asincrona stateless con Eclipse Mosquitto.
 
 Design: i messaggi vengono recapitati e immediatamente rimossi dalla coda.
@@ -34,7 +34,7 @@ def get_mqtt_client() -> mqtt.Client:
 def _create_client() -> mqtt.Client:
     """Crea e connette un nuovo client MQTT."""
     client = mqtt.Client(
-        client_id=f"antitinder_backend_{threading.get_ident()}",
+        client_id=f"wid_backend_{threading.get_ident()}",
         protocol=mqtt.MQTTv5,
         callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
     )
@@ -69,7 +69,7 @@ def _on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
 
 
 def _on_message(client, userdata, message):
-    logger.debug(f"MQTT RX: topic={message.topic} payload={message.payload[:100]}")
+    logger.debug("MQTT RX su %s", message.topic)  # GDPR: mai loggare i payload
 
 
 def _on_publish(client, userdata, mid, reason_code, properties):
@@ -85,6 +85,8 @@ def publish(topic: str, payload: dict, qos: int = 1, retain: bool = False) -> bo
     Pubblica un messaggio JSON su un topic MQTT.
     Stateless: nessuna persistenza (retain=False di default).
     """
+    if not getattr(settings, "MQTT_ENABLED", True):
+        return False
     try:
         client = get_mqtt_client()
         result = client.publish(
@@ -96,7 +98,7 @@ def publish(topic: str, payload: dict, qos: int = 1, retain: bool = False) -> bo
         result.wait_for_publish(timeout=5.0)
         return result.is_published()
     except Exception as e:
-        logger.error(f"MQTT publish error su {topic}: {e}")
+        logger.error("MQTT publish error su %s: %s", topic, type(e).__name__)
         return False
 
 

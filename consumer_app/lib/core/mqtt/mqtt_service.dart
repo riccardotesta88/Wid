@@ -83,7 +83,7 @@ class FlashOfferEvent extends MqttEvent {
 class MqttService {
   static const String _host = 'localhost'; // Cambia con IP server in prod
   static const int _port = 1883;
-  static const String _mqttUser = 'antitinder';
+  static const String _mqttUser = 'wid';
   static const String _mqttPass = 'mqtt_pass';
 
   MqttServerClient? _client;
@@ -99,7 +99,7 @@ class MqttService {
 
   Future<bool> connect(String userId) async {
     _userId = userId;
-    final clientId = 'antitinder_${userId}_${DateTime.now().millisecondsSinceEpoch}';
+    final clientId = 'wid_${userId}_${DateTime.now().millisecondsSinceEpoch}';
 
     _client = MqttServerClient.withPort(_host, clientId, _port);
     _client!.keepAlivePeriod = 60;
@@ -126,18 +126,18 @@ class MqttService {
   }
 
   void _subscribeToUserTopics(String userId) {
-    _subscribe('antitinder/radar/$userId/signal');
-    _subscribe('antitinder/uuid/rotate');
+    _subscribe('wid/radar/$userId/signal');
+    _subscribe('wid/uuid/rotate');
   }
 
   void subscribeToChat(String sessionId) {
-    _subscribe('antitinder/chat/$sessionId/message');
-    _subscribe('antitinder/chat/$sessionId/wipe');
+    _subscribe('wid/chat/$sessionId/message');
+    _subscribe('wid/chat/$sessionId/wipe');
   }
 
   void unsubscribeFromChat(String sessionId) {
-    _unsubscribe('antitinder/chat/$sessionId/message');
-    _unsubscribe('antitinder/chat/$sessionId/wipe');
+    _unsubscribe('wid/chat/$sessionId/message');
+    _unsubscribe('wid/chat/$sessionId/wipe');
   }
 
   // ── Parsing messaggi ─────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ class MqttService {
   }
 
   String? _extractSessionIdFromChatTopic(String topic) {
-    // antitinder/chat/{session_id}/message
+    // wid/chat/{session_id}/message
     final parts = topic.split('/');
     return parts.length >= 3 ? parts[2] : null;
   }

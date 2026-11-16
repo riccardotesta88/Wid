@@ -1,111 +1,83 @@
 """
-AntiTinder — Celery Tasks
-Task periodici asincroni: rotazione UUID, cleanup sessioni scadute
-"""
+wid — Celery Tasks periodici (Piano V16).
 
+Gli UUID rotanti e le posizioni GPS scadono da soli su Redis (TTL): nessun job necessario.
+"""
 import logging
+from datetime import timedelta
+
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 logger = logging.getLogger("apps")
 
 
-@shared_task(name="rotate_all_uuids")
-def rotate_all_uuids():
-    """
-    Task periodico: disattiva UUID scaduti ogni 15 minuti.
-    Triggered da celery-beat.
-    """
-    from apps.radar.models import RotatingUUID
-    from core.mqtt_client import broadcast_uuid_rotation
-
-    expired = RotatingUUID.objects.filter(
-        is_active=True,
-        expires_at__lte=timezone.now()
-    )
-    count = expired.count()
-    expired.update(is_active=False)
-
-    if count > 0:
-        broadcast_uuid_rotation({"event": "uuid_rotate", "expired_count": count})
-        logger.info(f"UUID Rotation: {count} UUID disattivati.")
-
-    return f"Rotated {count} UUIDs"
-
-
 @shared_task(name="cleanup_expired_radar_sessions")
 def cleanup_expired_radar_sessions():
-    """
-    Task periodico: marca come scadute le RadarSession oltre il timeout.
-    """
+    """Bolle non ricambiate entro 60 s → scadute (nessun feedback di rifiuto)."""
     from apps.radar.models import RadarSession
 
-    expired = RadarSession.objects.filter(
-        status__in=["detected", "shown", "tapped"],
-        expires_at__lte=timezone.now()
+    count = RadarSession.objects.filter(status__in=["shown", "tapped"], expires_at__lte=timezone.now()).update(
+        status="expired"
     )
-    count = expired.count()
-    expired.update(status="expired")
-    logger.info(f"Cleanup: {count} RadarSession scadute.")
-    return f"Cleaned {count} sessions"
+    return f"Expired {count} radar sessions"
+
+
+@shared_task(name="expire_inactive_chat_sessions")
+def expire_inactive_chat_sessions():
+    """Timeout rolling 24h dall'ultimo evento → archivio 7 gg."""
+    from apps.chat.services import expire_inactive_sessions
+
+    return f"Archived {expire_inactive_sessions()} sessions"
+
+
+@shared_task(name="purge_expired_archives")
+def purge_expired_archives():
+    """Archivio oltre 7 gg → chiuso; storico oltre 90 gg → eliminato."""
+    from apps.chat.services import purge_expired_archives as purge
+
+    return f"Closed {purge()} archived sessions"
 
 
 @shared_task(name="cleanup_expired_coupons")
 def cleanup_expired_coupons():
-    """
-    Task periodico: marca come scaduti i coupon oltre la validità.
-    """
     from apps.merchant.models import Coupon
 
-    expired = Coupon.objects.filter(
-        status="active",
-        expires_at__lte=timezone.now()
-    )
-    count = expired.count()
-    expired.update(status="expired")
-    logger.info(f"Cleanup: {count} coupon scaduti.")
-    return f"Cleaned {count} coupons"
+    count = Coupon.objects.filter(status="active", expires_at__lte=timezone.now()).update(status="expired")
+    return f"Expired {count} coupons"
 
 
 @shared_task(name="cleanup_expired_flash_offers")
 def cleanup_expired_flash_offers():
-    """
-    Task periodico: disattiva le offerte lampo scadute.
-    """
     from apps.merchant.models import FlashOffer
 
-    expired = FlashOffer.objects.filter(
-        is_active=True,
-        expires_at__lte=timezone.now()
-    )
-    count = expired.count()
-    expired.update(is_active=False)
-    logger.info(f"Cleanup: {count} offerte lampo disattivate.")
-    return f"Cleaned {count} flash offers"
+    count = FlashOffer.objects.filter(is_active=True, expires_at__lte=timezone.now()).update(is_active=False)
+    return f"Deactivated {count} flash offers"
 
 
 @shared_task(name="send_low_wallet_alerts")
 def send_low_wallet_alerts():
-    """
-    Task periodico: notifica i merchant con wallet vicino alla soglia di blocco.
-    """
-    from apps.wallet.models import MerchantWallet
+    """Alert wallet sotto €15. TODO(M07): push/email al merchant."""
     from decimal import Decimal
-    from django.conf import settings
 
-    threshold = Decimal(str(settings.WALLET_BLOCK_THRESHOLD_EUR))
-    warning_threshold = threshold * Decimal("2")  # Avviso al doppio della soglia
+    from apps.wallet.models import MerchantWallet
 
-    low_wallets = MerchantWallet.objects.filter(
-        balance__gt=Decimal("0"),
-        balance__lte=warning_threshold,
-        is_active=True,
-    ).select_related("merchant")
+    threshold = Decimal(str(settings.WALLET_LOW_BALANCE_ALERT_EUR))
+    low = MerchantWallet.objects.filter(balance__gt=0, balance__lt=threshold).count()
+    return f"{low} low wallets"
 
-    for wallet in low_wallets:
-        logger.info(
-            f"Wallet basso: merchant {wallet.merchant.id} — saldo €{wallet.balance}"
-        )
-        # In produzione: invia notifica push o email
 
-    return f"Checked {low_wallets.count()} low wallets"
+@shared_task(name="reputation_clean_week")
+def reputation_clean_week():
+    """+1 reputazione agli utenti senza eventi negativi negli ultimi 7 giorni."""
+    from apps.users.models import Profile, ReputationEvent
+    from apps.users.services import apply_reputation
+
+    since = timezone.now() - timedelta(days=7)
+    flagged = ReputationEvent.objects.filter(created_at__gte=since, delta__lt=0).values_list("user_id", flat=True)
+    count = 0
+    for profile in Profile.objects.filter(reputation_score__lt=100).exclude(user_id__in=flagged).select_related("user"):
+        apply_reputation(profile.user, "clean_week")
+        count += 1
+    return f"Clean week bonus to {count} users"

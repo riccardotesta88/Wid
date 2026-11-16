@@ -1,5 +1,5 @@
-name: antitinder_merchant
-description: AntiTinder — App Merchant (Dashboard, Scanner QR, Offerte Lampo, Wallet)
+name: wid_merchant
+description: wid — App Merchant (Dashboard, Scanner QR, Offerte Lampo, Wallet)
 version: 1.0.0+1
 publish_to: none
 

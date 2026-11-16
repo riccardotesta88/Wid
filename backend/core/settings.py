@@ -1,6 +1,7 @@
 """
-AntiTinder — Django 5 Settings
-Configurazione completa: PostgreSQL + PostGIS, MongoDB, Redis, MQTT, Stripe
+wid — Django 5.2 Settings
+Configurazione: PostgreSQL + PostGIS, Redis, MQTT, Stripe, MongoDB (post-soglia).
+Costanti di dominio allineate al Piano di Sviluppo V16 (vedi blocco WID_*).
 """
 
 import os
@@ -13,9 +14,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ─────────────────────────────────────────────────────────────────────────────
 # SICUREZZA
 # ─────────────────────────────────────────────────────────────────────────────
-SECRET_KEY = config("SECRET_KEY", default="dev-secret-key-CHANGE-IN-PROD")
 DEBUG = config("DEBUG", default=False, cast=bool)
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="*").split(",")
+SECRET_KEY = config("SECRET_KEY", default="")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError("SECRET_KEY obbligatoria quando DEBUG=False")
+    SECRET_KEY = "dev-only-insecure-key"  # solo sviluppo locale
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # APPLICAZIONI INSTALLATE
@@ -72,9 +77,9 @@ WSGI_APPLICATION = "core.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",
-        "NAME": config("POSTGRES_DB", default="antitinder_db"),
-        "USER": config("POSTGRES_USER", default="antitinder_user"),
-        "PASSWORD": config("POSTGRES_PASSWORD", default="antitinder_pass"),
+        "NAME": config("POSTGRES_DB", default="wid_db"),
+        "USER": config("POSTGRES_USER", default="wid"),
+        "PASSWORD": config("POSTGRES_PASSWORD", default=""),
         "HOST": config("POSTGRES_HOST", default="localhost"),
         "PORT": config("POSTGRES_PORT", default="5432"),
         "OPTIONS": {
@@ -84,18 +89,16 @@ DATABASES = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MONGODB — Motor (async) per log radar e metadati dinamici
+# MONGODB — log eventi. V16: attivo solo oltre 500k eventi/giorno (MONGO_ENABLED)
 # ─────────────────────────────────────────────────────────────────────────────
-MONGO_URI = config(
-    "MONGO_URI",
-    default="mongodb://antitinder_user:antitinder_pass@localhost:27017/antitinder_logs"
-)
-MONGO_DB_NAME = config("MONGO_DB_NAME", default="antitinder_logs")
+MONGO_ENABLED = config("MONGO_ENABLED", default=False, cast=bool)
+MONGO_URI = config("MONGO_URI", default="mongodb://localhost:27017/wid_logs")
+MONGO_DB_NAME = config("MONGO_DB_NAME", default="wid_logs")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # REDIS — Cache, sessioni, code
 # ─────────────────────────────────────────────────────────────────────────────
-REDIS_URL = config("REDIS_URL", default="redis://:antitinder_redis_pass@localhost:6379/0")
+REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
 
 CACHES = {
     "default": {
@@ -119,19 +122,20 @@ SESSION_CACHE_ALIAS = "default"
 # ─────────────────────────────────────────────────────────────────────────────
 MQTT_HOST = config("MQTT_HOST", default="localhost")
 MQTT_PORT = config("MQTT_PORT", default=1883, cast=int)
-MQTT_USER = config("MQTT_USER", default="antitinder")
-MQTT_PASS = config("MQTT_PASS", default="mqtt_pass")
+MQTT_USER = config("MQTT_USER", default="wid")
+MQTT_PASS = config("MQTT_PASS", default="")
+MQTT_ENABLED = config("MQTT_ENABLED", default=True, cast=bool)
 MQTT_KEEPALIVE = 60
 MQTT_QOS = 1
 
 # Topic MQTT — struttura gerarchica
 MQTT_TOPICS = {
-    "radar_signal":   "antitinder/radar/{user_uuid}/signal",
-    "chat_message":   "antitinder/chat/{session_id}/message",
-    "chat_wipe":      "antitinder/chat/{session_id}/wipe",
-    "coupon_validate":"antitinder/coupon/{coupon_id}/validate",
-    "flash_offer":    "antitinder/merchant/{merchant_id}/flash",
-    "uuid_rotate":    "antitinder/uuid/rotate",
+    "radar_signal":   "wid/radar/{user_uuid}/signal",
+    "chat_message":   "wid/chat/{session_id}/message",
+    "chat_wipe":      "wid/chat/{session_id}/wipe",
+    "coupon_validate":"wid/coupon/{coupon_id}/validate",
+    "flash_offer":    "wid/merchant/{merchant_id}/flash",
+    "uuid_rotate":    "wid/uuid/rotate",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -163,10 +167,14 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.AnonRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "user": "1000/hour",
         "anon": "100/hour",
+        "otp_request": "5/hour",   # per IP — anti abuso SMS
+        "otp_verify": "20/hour",
+        "radar_tap": "10/min",     # V16: max 10 tap/min
     },
 }
 
@@ -174,7 +182,7 @@ REST_FRAMEWORK = {
 # JWT — Token Configuration
 # ─────────────────────────────────────────────────────────────────────────────
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=1),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
@@ -206,27 +214,65 @@ CELERY_TIMEZONE = "Europe/Rome"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# BUSINESS LOGIC CONSTANTS
+# COSTANTI DI DOMINIO — Piano V16 / ADR-0001 (modificare solo con nuova ADR)
 # ─────────────────────────────────────────────────────────────────────────────
 # Radar
-BLE_UUID_ROTATION_MINUTES = 15          # UUID rigenerato ogni 15 min
-BLE_AFFINITY_THRESHOLD = 0.60           # 60% soglia minima affinità
-BLE_RADAR_RANGE_METERS = 30             # raggio radar BLE
-BLE_TAP_TIMEOUT_SECONDS = 30            # timeout risposta tap
+BLE_UUID_ROTATION_MINUTES = 15          # UUID rotante, solo Redis (TTL)
+BLE_AFFINITY_THRESHOLD = 0.60           # Jaccard PURO (pesi solo per UI)
+BLE_RADAR_RANGE_METERS = 30             # raggio BLE standard
+BLE_RADAR_RANGE_MONITORED_METERS = 15   # reputazione 50–79
+BLE_TAP_TIMEOUT_SECONDS = 60            # timeout tap bolla, nessun feedback rifiuto
+GPS_WAKEUP_RADIUS_METERS = 100          # Passiva iOS
+GPS_REDIS_TTL_SECONDS = 600             # GPS mai su PostgreSQL
+RADAR_MAX_TAPS_SAME_TAG_24H = 3
 
-# Chat / Unblur
-UNBLUR_CHARS_PER_STEP = 500             # caratteri per ridurre sfocatura
-UNBLUR_TIME_STEP_MINUTES = 10           # minuti co-presenza BLE
-UNBLUR_INITIAL_GAUSSIAN = 100           # sfocatura iniziale 100%
+# Tag
+TAGS_MIN_PER_USER = 3
+TAGS_MAX_PER_USER = 8
 
-# Wallet Merchant
-WALLET_MIN_DEPOSIT_EUR = 100            # deposito minimo €100
-WALLET_BLOCK_THRESHOLD_EUR = 15         # blocco sotto €15
-PLATFORM_COMMISSION_RATE = 0.15         # commissione 15%
+# Chat / score / sblocco progressivo
+CHAT_TEXT_MAX_CHARS = 160
+CHAT_TEXT_MIN_VALID_CHARS = 10
+CHAT_AUDIO_MAX_SECONDS = 20
+CHAT_AUDIO_MIN_VALID_SECONDS = 3
+SCORE_WEIGHT_BLE_MINUTE = 1
+SCORE_WEIGHT_TEXT = 2
+SCORE_WEIGHT_AUDIO = 3
+UNLOCK_LAYER_THRESHOLDS = {1: 0, 2: 20, 3: 60, 4: 60}   # L4 = 60 + consenso reciproco
+LAYER4_CONSENT_WINDOW_HOURS = 24
+SESSION_ROLLING_TIMEOUT_HOURS = 24
+SESSION_REOPEN_WINDOW_HOURS = 48
+ARCHIVE_RETENTION_DAYS = 7
+ENCOUNTER_METADATA_RETENTION_DAYS = 90
 
-# Coupon
-COUPON_QR_EXPIRY_MINUTES = 60           # QR valido 60 minuti
-FLASH_OFFER_MAX_DURATION_MINUTES = 120  # offerta lampo max 2 ore
+# Reputazione (Minority Report)
+REPUTATION_START = 100
+REPUTATION_DELTAS = {"report": -5, "block": -2, "rate_limit": -3, "clean_week": 1, "achievement": 2}
+REPUTATION_MONITORED_BELOW = 80
+REPUTATION_SUSPENDED_BELOW = 50
+REPUTATION_MANUAL_REVIEW_BELOW = 20
+REPORTS_AUTO_SUSPEND_COUNT = 3          # segnalazioni indipendenti in 24h
+
+# Merchant / wallet
+MERCHANT_TIERS = {
+    "bronze": {"fee": 0, "commission": "0.18", "post_match_commission": "0.15", "geofence_m": 50,
+               "flash_per_day": 1, "cpc_tags": 0, "wallet_min": 100},
+    "silver": {"fee": 49, "commission": "0.15", "post_match_commission": "0.12", "geofence_m": 100,
+               "flash_per_day": 5, "cpc_tags": 2, "wallet_min": 100},
+    "gold":   {"fee": 89, "commission": "0.12", "post_match_commission": "0.09", "geofence_m": 200,
+               "flash_per_day": None, "cpc_tags": 5, "wallet_min": 200},
+}
+WALLET_LOW_BALANCE_ALERT_EUR = 15       # alert; a €0 locale nascosto e coupon sospesi
+COUPON_COOLDOWN_DAYS = 7                # 1 coupon per utente per merchant ogni 7 gg
+COUPON_QR_EXPIRY_MINUTES = 60           # coupon standard/flash
+POST_MATCH_QR_TTL_HOURS = 48
+FLASH_OFFER_MAX_DURATION_MINUTES = 120
+QR_HMAC_SECRET = config("QR_HMAC_SECRET", default=SECRET_KEY)
+
+# OTP
+OTP_TTL_MINUTES = 5
+OTP_MAX_ATTEMPTS = 5
+MIN_AGE_YEARS = 18
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TEMPLATES, STATIC, MEDIA
@@ -286,7 +332,7 @@ LOGGING = {
     },
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
-        "apps": {"handlers": ["console"], "level": "DEBUG", "propagate": False},
-        "mqtt": {"handlers": ["console"], "level": "DEBUG", "propagate": False},
+        "apps": {"handlers": ["console"], "level": config("APP_LOG_LEVEL", default="INFO"), "propagate": False},
+        "mqtt": {"handlers": ["console"], "level": config("APP_LOG_LEVEL", default="INFO"), "propagate": False},
     },
 }

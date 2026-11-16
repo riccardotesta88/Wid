@@ -1,0 +1,13 @@
+{
+  "_nota": "BOZZA DI SVILUPPO — elenco di esempio per test e demo. La lista definitiva (60–80 tag, min 5 'Interessi locali' per città) va decisa dal founder prima del lancio.",
+  "categorie": {
+    "musica": {"live": ["Concerti live", "Jazz", "Indie", "Cantautori"], "elettronica": ["Techno", "House", "DJ set"]},
+    "cibo_drink": {"vino": ["Vino rosso", "Bollicine", "Degustazioni"], "cucina": ["Aperitivo", "Street food", "Cucina piemontese"]},
+    "cultura_arte": {"arte": ["Mostre", "Fotografia", "Teatro"], "lettura": ["Libri", "Fumetti"]},
+    "sport_outdoor": {"outdoor": ["Trekking", "Bici", "Corsa"], "sport": ["Calcio", "Padel", "Palestra"]},
+    "tech_creativita": {"tech": ["Startup", "Videogiochi", "Programmazione"], "creativita": ["Design", "Musica prodotta"]},
+    "nightlife_sociale": {"serate": ["Discoteca", "Karaoke", "Pub"], "social": ["Giochi da tavolo", "Volontariato"]},
+    "viaggi_lifestyle": {"viaggi": ["Viaggi zaino in spalla", "Weekend fuori porta", "Mare"], "lifestyle": ["Cani", "Yoga", "Moda"]},
+    "interessi_locali": {"piemonte": ["Langhe", "Monferrato", "Sagre di paese", "Tartufo", "Palio"]}
+  }
+}

@@ -1,57 +1,65 @@
 """
-AntiTinder — Radar Views
-Handshake BLE, rotazione UUID, calcolo affinità, tap sui tag
-"""
+wid — Radar Views: UUID rotante, posizione GPS volatile, handshake BLE, tap sui tag.
 
+Pipeline di rilevamento (ordine vincolante V16):
+  blocchi → stato/radar dell'altro → stesso intento → preferenze dating (se consentite)
+  → raggio per reputazione → affinità Jaccard ≥ 60%
+"""
 import logging
-import uuid
 from datetime import timedelta
-from django.utils import timezone
+
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import status
-from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from .models import RadarSession, RotatingUUID
-from .affinity import calculate_affinity, get_top_shared_tags
-from apps.users.models import Profile
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from apps.users.models import Block, User
+from apps.users.services import apply_reputation
+from core.events import log_radar_event
 from core.mqtt_client import send_radar_signal
-from core.mongodb import log_radar_event, register_rotating_uuid
+
+from . import registry
+from .affinity import calculate_affinity, get_top_shared_tags
+from .models import RadarSession
 
 logger = logging.getLogger("apps")
 
+MAX_DETECTED_PER_CALL = 50
+
+
+def dating_prefs_compatible(p_a, p_b) -> bool:
+    """Filtro genere/'cerco' applicato solo se ENTRAMBI hanno consenso art. 9 e intento dating."""
+    if not (p_a.dating_prefs_active and p_b.dating_prefs_active):
+        return True
+
+    def wants(seeker, other) -> bool:
+        if not seeker.seeking or seeker.seeking == "A":
+            return True
+        return other.gender == seeker.seeking
+
+    return wants(p_a, p_b) and wants(p_b, p_a)
+
+
+def rssi_to_distance(rssi) -> float | None:
+    """Stima distanza (m) da RSSI con modello log-distance (−59 dBm a 1 m, n=2.5)."""
+    try:
+        rssi = float(rssi)
+    except (TypeError, ValueError):
+        return None
+    return round(min(10 ** ((-59 - rssi) / 25), 100.0), 1)
+
 
 class UUIDRotateView(APIView):
-    """
-    POST /api/v1/radar/uuid/rotate/
-    Il client richiede un nuovo UUID rotante (ogni 15 min).
-    Previene il tracking passivo.
-    """
+    """POST /api/v1/radar/uuid/rotate/ — nuovo UUID rotante (TTL 15 min, solo Redis)."""
 
     def post(self, request):
-        user = request.user
-        new_uuid = str(uuid.uuid4())
-        expires_at = timezone.now() + timedelta(
-            minutes=settings.BLE_UUID_ROTATION_MINUTES
-        )
-
-        # Disattiva il vecchio UUID PostgreSQL
-        RotatingUUID.objects.filter(user=user, is_active=True).update(is_active=False)
-
-        # Crea il nuovo
-        rotating = RotatingUUID.objects.create(
-            user=user,
-            rotating_uuid=new_uuid,
-            is_active=True,
-            expires_at=expires_at,
-        )
-
-        # Aggiorna il profilo
-        profile = user.profile
-        profile.current_rotating_uuid = new_uuid
-        profile.uuid_expires_at = expires_at
-        profile.save(update_fields=["current_rotating_uuid", "uuid_expires_at"])
-
+        if not request.user.profile.radar_active:
+            return Response({"error": "Radar spento."}, status=status.HTTP_409_CONFLICT)
+        new_uuid, expires_at = registry.rotate_uuid(request.user.id)
         return Response({
             "rotating_uuid": new_uuid,
             "expires_at": expires_at.isoformat(),
@@ -59,218 +67,179 @@ class UUIDRotateView(APIView):
         })
 
 
+class PositionView(APIView):
+    """
+    POST /api/v1/radar/position/  Body: {"lat": 44.9, "lon": 8.2}
+    Solo con radar acceso. Redis TTL 10 min, mai su PostgreSQL (consenso art. 6.1.a).
+    Usata dal job di wake-up GPS della Modalità Passiva iOS (M07).
+    """
+
+    def post(self, request):
+        if not request.user.profile.radar_active:
+            return Response({"error": "Radar spento: posizione non raccolta."}, status=status.HTTP_409_CONFLICT)
+        try:
+            registry.store_position(request.user.id, float(request.data["lat"]), float(request.data["lon"]))
+        except (KeyError, TypeError, ValueError):
+            return Response({"error": "lat/lon non validi."}, status=400)
+        return Response({"stored": True, "ttl_seconds": settings.GPS_REDIS_TTL_SECONDS})
+
+
 class HandshakeView(APIView):
     """
     POST /api/v1/radar/handshake/
-    Il client invia gli UUID rilevati via BLE.
-    Il server calcola l'affinità e crea una RadarSession se supera la soglia.
-
-    Body: {
-        "my_uuid": "...",
-        "detected_uuids": ["uuid1", "uuid2", ...],
-        "rssi_map": {"uuid1": -65, "uuid2": -72}  // RSSI in dBm
-    }
+    Body: {"detected_uuids": ["..."], "rssi_map": {"uuid": -65}}
     """
 
     def post(self, request):
         user = request.user
-        my_uuid = request.data.get("my_uuid")
-        detected_uuids = request.data.get("detected_uuids", [])
-        rssi_map = request.data.get("rssi_map", {})
+        me = user.profile
+        if not me.radar_active or not me.can_use_radar:
+            return Response({"error": "Radar non attivo."}, status=status.HTTP_409_CONFLICT)
 
-        if not my_uuid or not detected_uuids:
-            return Response(
-                {"error": "my_uuid e detected_uuids sono obbligatori."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        detected = request.data.get("detected_uuids") or []
+        rssi_map = request.data.get("rssi_map") or {}
+        if not isinstance(detected, list) or not detected:
+            return Response({"error": "detected_uuids obbligatorio."}, status=400)
 
+        my_uuid = registry.current_uuid(user.id)
+        my_tags = me.get_tag_vector()
+        detection_mode = "active" if me.radar_mode == "active" else "passive"
         results = []
 
-        for detected_uuid in detected_uuids:
-            # Trova l'utente proprietario dell'UUID rilevato
-            rotating = RotatingUUID.objects.filter(
-                rotating_uuid=detected_uuid,
-                is_active=True,
-                expires_at__gt=timezone.now()
-            ).select_related("user", "user__profile").first()
-
-            if not rotating or rotating.user == user:
+        for detected_uuid in detected[:MAX_DETECTED_PER_CALL]:
+            other_id = registry.resolve_uuid(detected_uuid)
+            if not other_id or other_id == str(user.id):
                 continue
-
-            other_user = rotating.user
-            other_profile = other_user.profile
-
-            # Verifica che l'altro abbia il radar attivo
-            if not other_profile.radar_active or not other_profile.is_visible:
+            # 1) blocchi PRIMA di qualsiasi altra elaborazione
+            if Block.exists_between(user.id, other_id):
                 continue
-
-            # Calcola affinità
-            my_tags = user.profile.get_tag_vector()
-            other_tags = other_profile.get_tag_vector()
-            affinity, shared_tag_ids = calculate_affinity(my_tags, other_tags)
-
-            logger.info(
-                f"Handshake: {user.id} <-> {other_user.id} | "
-                f"Affinità: {affinity:.2%}"
-            )
-
-            if affinity < settings.BLE_AFFINITY_THRESHOLD:
-                continue  # Sotto soglia: nessuna interazione
-
-            # Verifica sessione esistente tra questi due utenti
-            existing = RadarSession.objects.filter(
-                user_a=user, user_b=other_user,
-                status__in=["detected", "shown", "tapped"]
-            ).first()
-            if not existing:
-                existing = RadarSession.objects.filter(
-                    user_a=other_user, user_b=user,
-                    status__in=["detected", "shown", "tapped"]
-                ).first()
-
-            if existing:
-                results.append(self._format_session(existing, affinity, shared_tag_ids))
+            other_user = User.objects.select_related("profile").filter(id=other_id, is_active=True).first()
+            if not other_user:
                 continue
+            other = other_user.profile
+            # 2) stato dell'altro  3) stesso intento  4) preferenze dating
+            if not other.radar_active or not other.can_use_radar:
+                continue
+            if other.intent_mode != me.intent_mode or not dating_prefs_compatible(me, other):
+                continue
+            # 5) raggio ridotto per reputazione "monitorato" (se stimabile da RSSI)
+            distance = rssi_to_distance(rssi_map.get(detected_uuid))
+            max_range = min(me.radar_range_meters, other.radar_range_meters)
+            if distance is not None and distance > max_range:
+                continue
+            # 6) affinità
+            affinity = calculate_affinity(my_tags, other.get_tag_vector())
+            if not affinity.passes_threshold:
+                continue  # silenzio totale
 
-            # Stima distanza da RSSI
-            rssi = rssi_map.get(detected_uuid)
-            distance = self._rssi_to_distance(rssi) if rssi else None
-
-            # Crea nuova RadarSession
-            session = RadarSession.objects.create(
-                user_a=user,
-                user_b=other_user,
-                uuid_a=my_uuid,
-                uuid_b=detected_uuid,
-                affinity_score=affinity,
-                shared_tag_ids=[str(t) for t in shared_tag_ids],
-                status="shown",
-                estimated_distance_meters=distance,
-                expires_at=timezone.now() + timedelta(seconds=settings.BLE_TAP_TIMEOUT_SECONDS * 10),
-            )
-
-            # Notifica entrambi gli utenti via MQTT
-            top_tags = get_top_shared_tags(shared_tag_ids)
-            mqtt_payload = {
-                "event": "radar_match",
-                "session_id": str(session.id),
-                "affinity": affinity,
-                "shared_tags": top_tags,
-                "distance": distance,
-            }
-            send_radar_signal(str(user.id), mqtt_payload)
-            send_radar_signal(str(other_user.id), mqtt_payload)
-
-            # Log su MongoDB (anonimizzato) — fire-and-forget, non bloccante
-            import asyncio
-            try:
-                asyncio.run(log_radar_event(
-                    user_uuid=my_uuid,
-                    event_type="handshake_success",
-                    payload={"affinity": affinity, "tag_count": len(shared_tag_ids)}
-                ))
-            except RuntimeError:
-                # Se già dentro un event loop (es. ASGI), usa create_task
-                pass
-            except Exception:
-                pass
-
-            results.append(self._format_session(session, affinity, shared_tag_ids))
+            session = self._get_or_create_session(user, other_user, me.intent_mode, affinity, distance, detection_mode)
+            results.append(self._format(session))
+            log_radar_event(my_uuid or "", "handshake_match", {"tag_count": len(affinity.shared_tag_ids)})
 
         return Response({"matches": results})
 
-    def _rssi_to_distance(self, rssi: int) -> float:
-        """Stima distanza in metri da RSSI (modello log-distance)."""
-        # RSSI a 1 metro di riferimento: -59 dBm (tipico BLE)
-        n = 2.5  # path loss exponent (indoor)
-        distance = 10 ** ((- 59 - rssi) / (10 * n))
-        return round(min(distance, 100.0), 1)
+    @staticmethod
+    @transaction.atomic
+    def _get_or_create_session(user, other_user, intent, affinity, distance, detection_mode):
+        existing = (
+            RadarSession.objects.select_for_update()
+            .filter(
+                Q(user_a=user, user_b=other_user) | Q(user_a=other_user, user_b=user),
+                status__in=["shown", "tapped"],
+                expires_at__gt=timezone.now(),
+            )
+            .first()
+        )
+        if existing:
+            return existing
+        session = RadarSession.objects.create(
+            user_a=user,
+            user_b=other_user,
+            intent=intent,
+            detection_mode=detection_mode,
+            affinity_score=affinity.jaccard,
+            shared_tag_ids=sorted(affinity.shared_tag_ids),
+            estimated_distance_meters=distance,
+            expires_at=timezone.now() + timedelta(seconds=settings.BLE_TAP_TIMEOUT_SECONDS),
+        )
+        payload = {
+            "event": "radar_match",
+            "session_id": str(session.id),
+            "affinity": affinity.jaccard,
+            "shared_tags": get_top_shared_tags(affinity.shared_tag_ids),
+            "distance": distance,
+        }
 
-    def _format_session(self, session, affinity, shared_tag_ids) -> dict:
-        top_tags = get_top_shared_tags(shared_tag_ids)
+        def notify():
+            send_radar_signal(str(user.id), payload)
+            send_radar_signal(str(other_user.id), payload)
+
+        transaction.on_commit(notify)
+        return session
+
+    @staticmethod
+    def _format(session) -> dict:
         return {
             "session_id": str(session.id),
-            "affinity": affinity,
-            "shared_tags": top_tags,
+            "affinity": session.affinity_score,
+            "shared_tags": get_top_shared_tags(session.shared_tag_ids),
             "status": session.status,
             "distance_meters": session.estimated_distance_meters,
+            "expires_at": session.expires_at.isoformat(),
         }
 
 
 class TagTapView(APIView):
     """
-    POST /api/v1/radar/session/{session_id}/tap/
-    Utente fa tap su un tag condiviso. Se l'altro risponde → match → chat aperta.
-
-    Body: { "tag_id": "..." }
+    POST /api/v1/radar/session/{session_id}/tap/  Body: {"tag_id": "..."}
+    Primo tap → "waiting". Tap dell'ALTRO utente → match e apertura chat.
+    Alla scadenza (60 s) la bolla torna nella nuvola senza feedback di rifiuto.
     """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "radar_tap"
 
     def post(self, request, session_id):
         user = request.user
         tag_id = request.data.get("tag_id")
+        with transaction.atomic():
+            session = RadarSession.objects.select_for_update().filter(id=session_id).first()
+            if not session or not session.involves(user):
+                return Response({"error": "Sessione non trovata."}, status=status.HTTP_404_NOT_FOUND)
+            if str(tag_id) not in {str(t) for t in session.shared_tag_ids}:
+                return Response({"error": "Tag non condiviso."}, status=400)
+            if session.status in ("shown", "tapped") and session.is_expired():
+                session.status = "expired"
+                session.save(update_fields=["status", "updated_at"])
+            if session.status == "expired":
+                return Response({"status": "expired"}, status=status.HTTP_410_GONE)
+            if session.status == "matched":
+                return Response({"status": "matched", "chat_session_id": str(session.chat_session.id)})
 
-        try:
-            session = RadarSession.objects.get(id=session_id)
-        except RadarSession.DoesNotExist:
-            return Response({"error": "Sessione non trovata."}, status=status.HTTP_404_NOT_FOUND)
+            if registry.register_tag_tap(user.id, tag_id) > settings.RADAR_MAX_TAPS_SAME_TAG_24H:
+                transaction.on_commit(lambda: apply_reputation(user, "rate_limit"))
+                return Response({"error": "Troppi tap sullo stesso tag."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
-        # Verifica che l'utente sia parte della sessione
-        if user not in [session.user_a, session.user_b]:
-            return Response({"error": "Non autorizzato."}, status=status.HTTP_403_FORBIDDEN)
+            if session.status == "shown" or session.tapped_by_id == user.id:
+                session.status = "tapped"
+                session.tapped_by = user
+                session.tapped_tag_id = tag_id
+                session.tapped_at = timezone.now()
+                session.save()
+                other_id = str(session.other(user).id)
+                event = {"event": "tag_tapped", "session_id": str(session.id), "tapped_tag_id": str(tag_id)}
+                transaction.on_commit(lambda: send_radar_signal(other_id, event))
+                return Response({"status": "waiting", "message": "Segnale inviato."})
 
-        if session.is_expired():
-            session.status = "expired"
-            session.save()
-            return Response({"error": "Sessione scaduta."}, status=status.HTTP_410_GONE)
-
-        if session.status == "shown":
-            # Primo tap: attendi risposta dell'altro
-            session.status = "tapped"
-            session.tapped_tag_id = tag_id
-            session.tapped_at = timezone.now()
-            session.save()
-
-            # Notifica l'altro utente del tap
-            other_user = session.user_b if user == session.user_a else session.user_a
-            send_radar_signal(str(other_user.id), {
-                "event": "tag_tapped",
-                "session_id": str(session.id),
-                "tapped_tag_id": tag_id,
-            })
-
-            return Response({
-                "status": "waiting",
-                "message": "Tap inviato. Attendi la risposta dell'altro utente.",
-            })
-
-        elif session.status == "tapped":
-            # Secondo tap → MATCH! Apri canale chat
+            # status == "tapped" e tocca l'ALTRO utente → MATCH
             session.status = "matched"
-            session.save()
+            session.save(update_fields=["status", "updated_at"])
+            from apps.chat.services import open_session
 
-            # Crea sessione chat
-            from apps.chat.models import ChatSession
-            chat_session = ChatSession.objects.create(
-                radar_session=session,
-                user_a=session.user_a,
-                user_b=session.user_b,
-            )
+            chat = open_session(session)
 
-            # Notifica entrambi via MQTT
-            match_payload = {
-                "event": "match",
-                "session_id": str(session.id),
-                "chat_session_id": str(chat_session.id),
-                "message": "È un match! La chat è aperta.",
-            }
-            send_radar_signal(str(session.user_a.id), match_payload)
-            send_radar_signal(str(session.user_b.id), match_payload)
-
-            return Response({
-                "status": "matched",
-                "chat_session_id": str(chat_session.id),
-                "message": "Match! La chat è ora disponibile.",
-            })
-
-        return Response({"error": f"Stato sessione non valido: {session.status}"},
-                        status=status.HTTP_400_BAD_REQUEST)
+        payload = {"event": "match", "session_id": str(session.id), "chat_session_id": str(chat.id),
+                   "message": "Segnale trovato. Tocca la bolla per connettere."}
+        send_radar_signal(str(session.user_a_id), payload)
+        send_radar_signal(str(session.user_b_id), payload)
+        return Response({"status": "matched", "chat_session_id": str(chat.id)})

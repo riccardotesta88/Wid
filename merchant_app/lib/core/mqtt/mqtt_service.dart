@@ -51,7 +51,7 @@ class FlashOfferAckEvent extends MerchantMqttEvent {
 class MerchantMqttService {
   static const _host = 'localhost';
   static const _port = 1883;
-  static const _user = 'antitinder';
+  static const _user = 'wid';
   static const _pass = 'mqtt_pass';
 
   MqttServerClient? _client;
@@ -91,9 +91,9 @@ class MerchantMqttService {
 
   void _subscribeMerchantTopics(String merchantId) {
     // Topic specifici per questo merchant
-    _subscribe('antitinder/merchant/$merchantId/coupon/validated');
-    _subscribe('antitinder/merchant/$merchantId/wallet/low');
-    _subscribe('antitinder/merchant/$merchantId/flash/ack');
+    _subscribe('wid/merchant/$merchantId/coupon/validated');
+    _subscribe('wid/merchant/$merchantId/wallet/low');
+    _subscribe('wid/merchant/$merchantId/flash/ack');
   }
 
   void _setupListener() {

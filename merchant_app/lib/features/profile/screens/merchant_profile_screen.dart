@@ -264,7 +264,7 @@ class _MerchantProfileScreenState extends ConsumerState<MerchantProfileScreen> {
         ),
 
         const SizedBox(height: 24),
-        Center(child: Text('AntiTinder Merchant v1.0',
+        Center(child: Text('wid merchant v1.0',
           style: TextStyle(color: Colors.white24, fontSize: 11))),
       ],
     );
