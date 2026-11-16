@@ -1,0 +1,49 @@
+# ── Framework Core ──────────────────────────
+Django==5.0.6
+djangorestframework==3.15.2
+djangorestframework-simplejwt==5.3.1
+django-cors-headers==4.3.1
+
+# ── PostgreSQL + PostGIS ─────────────────────
+psycopg[binary,pool]==3.1.19
+django-environ==0.11.2
+
+# ── MongoDB Asincrono ────────────────────────
+motor==3.4.0
+pymongo==4.7.2
+
+# ── Redis + Caching ──────────────────────────
+django-redis==5.4.0
+redis==5.0.4
+
+# ── MQTT Client ──────────────────────────────
+paho-mqtt==2.1.0
+
+# ── Stripe — Wallet & Pagamenti ──────────────
+stripe==9.12.0
+
+# ── Geolocalizzazione ────────────────────────
+geopy==2.4.1
+
+# ── QR Code ──────────────────────────────────
+qrcode[pil]==7.4.2
+Pillow==10.3.0
+
+# ── Sicurezza & Crittografia ─────────────────
+cryptography==42.0.8
+PyJWT==2.8.0
+
+# ── Task Queue Asincrono ─────────────────────
+celery==5.4.0
+django-celery-beat==2.6.0
+
+# ── Utilities ────────────────────────────────
+python-decouple==3.8
+uuid==1.30
+shortuuid==1.0.13
+Faker==25.2.0
+
+# ── Testing ──────────────────────────────────
+pytest==8.2.2
+pytest-django==4.8.0
+factory-boy==3.3.0

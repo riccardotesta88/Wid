@@ -1,0 +1,67 @@
+name: antitinder_merchant
+description: AntiTinder — App Merchant (Dashboard, Scanner QR, Offerte Lampo, Wallet)
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── Navigazione ────────────────────────────────
+  go_router: ^14.2.7
+
+  # ── State Management ───────────────────────────
+  flutter_riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.5
+
+  # ── HTTP Client ────────────────────────────────
+  dio: ^5.5.0+1
+
+  # ── Secure Storage (JWT) ───────────────────────
+  flutter_secure_storage: ^9.2.2
+
+  # ── Scanner QR ─────────────────────────────────
+  mobile_scanner: ^5.2.3
+
+  # ── UI & Animazioni ────────────────────────────
+  flutter_animate: ^4.5.0
+  lottie: ^3.1.2
+
+  # ── Grafici Dashboard ──────────────────────────
+  fl_chart: ^0.68.0
+
+  # ── MQTT ───────────────────────────────────────
+  mqtt_client: ^10.2.1
+
+  # ── Mappe / Geofencing ─────────────────────────
+  geolocator: ^12.0.0
+  geocoding: ^3.0.0
+
+  # ── Stripe SDK ─────────────────────────────────
+  flutter_stripe: ^10.2.0
+
+  # ── Utilità ────────────────────────────────────
+  intl: ^0.19.0
+  logger: ^2.3.0
+  uuid: ^4.4.0
+  freezed_annotation: ^2.4.4
+  json_annotation: ^4.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  build_runner: ^2.4.10
+  freezed: ^2.5.7
+  json_serializable: ^6.8.0
+  riverpod_generator: ^2.4.3
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/animations/
+    - assets/images/

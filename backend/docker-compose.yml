@@ -1,0 +1,119 @@
+version: "3.9"
+
+services:
+  # ──────────────────────────────────────────
+  # PostgreSQL — dati strutturati (profili, wallet, coupon)
+  # ──────────────────────────────────────────
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: antitinder_postgres
+    environment:
+      POSTGRES_DB: antitinder_db
+      POSTGRES_USER: antitinder_user
+      POSTGRES_PASSWORD: antitinder_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U antitinder_user -d antitinder_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # MongoDB — log radar, metadati dinamici
+  # ──────────────────────────────────────────
+  mongodb:
+    image: mongo:7.0
+    container_name: antitinder_mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: antitinder_user
+      MONGO_INITDB_ROOT_PASSWORD: antitinder_pass
+      MONGO_INITDB_DATABASE: antitinder_logs
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # Redis — caching, sessioni, code MQTT
+  # ──────────────────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: antitinder_redis
+    command: redis-server --requirepass antitinder_redis_pass
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "antitinder_redis_pass", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # Eclipse Mosquitto — MQTT Broker
+  # ──────────────────────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: antitinder_mosquitto
+    ports:
+      - "1883:1883"   # MQTT standard
+      - "9001:9001"   # WebSocket (per client web futuri)
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t test -m ping -u antitinder -P mqtt_pass || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # Django Application Server
+  # ──────────────────────────────────────────
+  django:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: antitinder_django
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    environment:
+      - DJANGO_SETTINGS_MODULE=core.settings
+      - DATABASE_URL=postgres://antitinder_user:antitinder_pass@postgres:5432/antitinder_db
+      - MONGO_URI=mongodb://antitinder_user:antitinder_pass@mongodb:27017/antitinder_logs
+      - REDIS_URL=redis://:antitinder_redis_pass@redis:6379/0
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - MQTT_USER=antitinder
+      - MQTT_PASS=mqtt_pass
+      - SECRET_KEY=dev-secret-key-change-in-production
+      - DEBUG=True
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
