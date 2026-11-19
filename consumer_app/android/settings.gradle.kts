@@ -1,5 +1,5 @@
 pluginManagement {
-    val flutterSdkPath: String by run {
+    val flutterSdkPath: String = run {
         val properties = java.util.Properties()
         file("local.properties").inputStream().use { properties.load(it) }
         val flutterSdkPath = properties.getProperty("flutter.sdk")
@@ -19,7 +19,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application")          version "8.3.2" apply false
+    id("com.android.application")          version "8.9.2" apply false
     id("org.jetbrains.kotlin.android")     version "1.9.22" apply false
 }
 

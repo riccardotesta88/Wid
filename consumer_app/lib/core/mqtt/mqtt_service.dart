@@ -81,7 +81,7 @@ class FlashOfferEvent extends MqttEvent {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class MqttService {
-  static const String _host = 'localhost'; // Cambia con IP server in prod
+  static const String _host = String.fromEnvironment('MQTT_HOST', defaultValue: 'localhost');
   static const int _port = 1883;
   static const String _mqttUser = 'wid';
   static const String _mqttPass = 'mqtt_pass';

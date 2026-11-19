@@ -32,7 +32,7 @@ android {
     defaultConfig {
         applicationId = "com.antitinder.consumerapp"
         // BLE advertising requires API 21+; scanner also benefits from 21+
-        minSdk = 21
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -70,18 +70,15 @@ android {
                 "proguard-rules.pro"
             )
         }
-        create("profile") {
-            initWith(buildTypes.getByName("debug"))
-        }
     }
 
     // Split APKs per ABI for Play Store (not needed for AAB, kept for sideloading)
     splits {
         abi {
-            isEnable = true
+            isEnable = false
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
 
