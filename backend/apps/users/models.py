@@ -18,8 +18,8 @@ from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
-    def create_user(self, phone_number, password=None, **extra_fields):
-        if not phone_number:
+    def create_user(self, phone_number=None, password=None, **extra_fields):
+        if not phone_number and extra_fields.get("auth_provider", "phone") == "phone":
             raise ValueError("Il numero di telefono è obbligatorio")
         user = self.model(phone_number=phone_number, **extra_fields)
         if password:
@@ -38,11 +38,14 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     """Utente identificato da numero di telefono (OTP). Nessuna email obbligatoria."""
 
-    AUTH_PROVIDERS = [("phone", "Telefono + OTP"), ("apple", "Apple"), ("google", "Google")]
+    AUTH_PROVIDERS = [
+        ("phone", "Telefono + OTP"), ("apple", "Apple"), ("google", "Google"), ("facebook", "Facebook"),
+    ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # TODO(M04): cifratura a riposo del numero (campo cifrato + hash per lookup)
-    phone_number = models.CharField(max_length=20, unique=True)
+    # Opzionale (ADR-0011): un account creato via social login non ha un numero.
+    phone_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     auth_provider = models.CharField(max_length=10, choices=AUTH_PROVIDERS, default="phone")
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
@@ -61,6 +64,28 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return f"User({str(self.id)[:8]})"  # mai il numero nei log/admin list
+
+
+class SocialAccount(models.Model):
+    """Collega un account Google/Apple/Facebook a uno User wid (ADR-0011)."""
+
+    PROVIDERS = [("google", "Google"), ("apple", "Apple"), ("facebook", "Facebook")]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="social_accounts")
+    provider = models.CharField(max_length=10, choices=PROVIDERS)
+    provider_uid = models.CharField(max_length=255)
+    email = models.EmailField(blank=True)  # solo per identificare l'account, mai esposta
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "social_accounts"
+        unique_together = [("provider", "provider_uid")]
+        verbose_name = "Account social"
+        verbose_name_plural = "Account social"
+
+    def __str__(self):
+        return f"{self.provider}:{str(self.user_id)[:8]}"
 
 
 # ─────────────────────────────────────────────────────────────────────────────

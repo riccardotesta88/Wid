@@ -6,8 +6,8 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Profile, Report, Tag, TagMacro, User
-from .services import get_or_create_user, normalize_phone, verify_otp
+from .models import Profile, Report, SocialAccount, Tag, TagMacro, User
+from .services import get_or_create_user, normalize_phone, social_login, verify_otp
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -60,10 +60,13 @@ class ProfileSerializer(serializers.ModelSerializer):
         return None
 
     def validate_tag_ids(self, value):
+        from apps.radar.models import MatchingConfig
+
+        cfg = MatchingConfig.current()
         unique = list(dict.fromkeys(value))
-        if not settings.TAGS_MIN_PER_USER <= len(unique) <= settings.TAGS_MAX_PER_USER:
+        if not cfg.tags_min_per_user <= len(unique) <= cfg.tags_max_per_user:
             raise serializers.ValidationError(
-                f"Seleziona da {settings.TAGS_MIN_PER_USER} a {settings.TAGS_MAX_PER_USER} tag."
+                f"Seleziona da {cfg.tags_min_per_user} a {cfg.tags_max_per_user} tag."
             )
         if Tag.objects.filter(id__in=unique, is_active=True).count() != len(unique):
             raise serializers.ValidationError("Uno o più tag non sono validi.")
@@ -139,6 +142,33 @@ class OTPVerifySerializer(serializers.Serializer):
         if not verify_otp(phone, data["otp_code"]):
             raise serializers.ValidationError("Codice OTP non valido o scaduto.")
         user, created = get_or_create_user(phone)
+        if not user.is_active:
+            raise serializers.ValidationError("Account disattivato.")
+        data["user"] = user
+        data["is_new_user"] = created
+        return data
+
+    def get_tokens(self) -> dict:
+        user = self.validated_data["user"]
+        refresh = RefreshToken.for_user(user)
+        return {
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+            "is_new_user": self.validated_data["is_new_user"],
+        }
+
+
+class SocialLoginSerializer(serializers.Serializer):
+    """POST /api/v1/users/auth/social/ — Google/Apple/Facebook (ADR-0011)."""
+
+    provider = serializers.ChoiceField(choices=SocialAccount.PROVIDERS)
+    token = serializers.CharField()
+
+    def validate(self, data):
+        try:
+            user, created = social_login(data["provider"], data["token"])
+        except ValueError as e:
+            raise serializers.ValidationError(str(e)) from e
         if not user.is_active:
             raise serializers.ValidationError("Account disattivato.")
         data["user"] = user

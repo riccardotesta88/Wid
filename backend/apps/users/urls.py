@@ -8,6 +8,7 @@ urlpatterns = [
     # Autenticazione OTP
     path("auth/otp/request/", views.OTPRequestView.as_view(), name="otp_request"),
     path("auth/otp/verify/", views.OTPVerifyView.as_view(), name="otp_verify"),
+    path("auth/social/", views.SocialLoginView.as_view(), name="social_login"),
     # Profilo
     path("me/", views.MeView.as_view(), name="me"),
     path("me/photo/", views.ProfilePhotoView.as_view(), name="me_photo"),

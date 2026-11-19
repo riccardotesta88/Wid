@@ -1,10 +1,11 @@
 from datetime import date, timedelta
+from unittest.mock import patch
 
 import pytest
 from rest_framework.test import APIClient
 
-from apps.users.models import OTPVerification, Profile, Report, User
-from apps.users.services import issue_otp
+from apps.users.models import OTPVerification, Profile, Report, SocialAccount, User
+from apps.users.services import issue_otp, social_login
 
 pytestmark = pytest.mark.django_db
 
@@ -116,3 +117,37 @@ def test_suspension_is_not_lifted_automatically(user_factory):
     Profile.objects.filter(user=u).update(ban_status="suspended", radar_mode="off")
     apply_reputation(u, "clean_week")
     assert Profile.objects.get(user=u).ban_status == "suspended"
+
+
+# ── Social login (ADR-0011) ─────────────────────────────────────────────────
+def test_social_login_creates_user_without_phone():
+    with patch("apps.users.services.verify_google_id_token", return_value={"provider_uid": "g-123", "email": "a@b.it"}):
+        user, created = social_login("google", "fake-token")
+    assert created is True
+    assert user.phone_number is None
+    assert user.auth_provider == "google"
+    assert not user.has_usable_password()
+    assert SocialAccount.objects.filter(provider="google", provider_uid="g-123", user=user).exists()
+    assert user.profile.nickname.startswith("wid_")
+
+
+def test_social_login_same_account_returns_existing_user():
+    with patch("apps.users.services.verify_apple_id_token", return_value={"provider_uid": "a-456", "email": ""}):
+        user1, created1 = social_login("apple", "tok1")
+        user2, created2 = social_login("apple", "tok2")
+    assert created1 is True and created2 is False
+    assert user1.id == user2.id
+    assert SocialAccount.objects.filter(provider="apple", provider_uid="a-456").count() == 1
+
+
+def test_social_login_unsupported_provider_rejected():
+    with pytest.raises(ValueError):
+        social_login("twitter", "tok")
+
+
+def test_social_login_view_returns_tokens():
+    with patch("apps.users.services.verify_facebook_token", return_value={"provider_uid": "f-789", "email": ""}):
+        r = APIClient().post("/api/v1/users/auth/social/", {"provider": "facebook", "token": "tok"}, format="json")
+    assert r.status_code == 200
+    assert r.data["is_new_user"] is True and "access" in r.data
+    assert User.objects.get(auth_provider="facebook").phone_number is None

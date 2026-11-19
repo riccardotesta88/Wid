@@ -17,11 +17,12 @@ from .serializers import (
     OTPVerifySerializer,
     ProfileSerializer,
     ReportSerializer,
+    SocialLoginSerializer,
     TagMacroSerializer,
     TagSerializer,
     UserSerializer,
 )
-from .services import block_user, issue_otp, report_user, send_otp_sms
+from .services import block_user, delete_account, issue_otp, report_user, send_otp_sms
 
 logger = logging.getLogger("apps")
 
@@ -54,6 +55,19 @@ class OTPVerifyView(APIView):
 
     def post(self, request):
         serializer = OTPVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.get_tokens())
+
+
+class SocialLoginView(APIView):
+    """POST /api/v1/users/auth/social/ — Google/Apple/Facebook (ADR-0011)."""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "social_login"
+
+    def post(self, request):
+        serializer = SocialLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(serializer.get_tokens())
 
@@ -128,9 +142,12 @@ def _apply_radar_mode(request, mode: str) -> Response:
                 {"error": "Radar non disponibile: conferma la maggiore età o verifica lo stato dell'account."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if profile.tags.count() < settings.TAGS_MIN_PER_USER:
+        from apps.radar.models import MatchingConfig
+
+        tags_min = MatchingConfig.current().tags_min_per_user
+        if profile.tags.count() < tags_min:
             return Response(
-                {"error": f"Seleziona almeno {settings.TAGS_MIN_PER_USER} tag per attivare il radar."},
+                {"error": f"Seleziona almeno {tags_min} tag per attivare il radar."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
     profile.radar_mode = mode
@@ -210,13 +227,5 @@ class DeleteAccountView(APIView):
     """DELETE /api/v1/users/me/delete/ — cancellazione definitiva (art. 17 GDPR)."""
 
     def delete(self, request):
-        user = request.user
-        from apps.radar.registry import forget_user
-
-        forget_user(user.id)
-        profile = getattr(user, "profile", None)
-        if profile and profile.photo:
-            profile.photo.delete(save=False)
-        user.delete()
-        logger.info("Account eliminato su richiesta dell'utente (art. 17 GDPR)")
+        delete_account(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
