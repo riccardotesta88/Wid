@@ -11,6 +11,10 @@ merchant_app/   Flutter — app merchant nativa (scanner QR, offerte lampo, wall
 docs/           contesto, prompt per le IA, ADR, design tokens, GAP_REPORT_V16.md
 ```
 
+Riferimenti: [albero completo del monorepo](01_ALBERO_MONOREPO.md) ·
+[indice ADR](adr/README.md) · [OpenAPI 3.1 di /api/v1](openapi/v1.yaml) ·
+[generatore Dart dei design tokens](../tools/design_tokens/generate_tokens.dart).
+
 ## Stack
 
 - **Mobile:** Flutter/Dart, Riverpod 2.x, go_router, SQLCipher, mqtt_client, FCM/APNs, geolocator, lucide_flutter.

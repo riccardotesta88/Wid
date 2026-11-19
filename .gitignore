@@ -25,6 +25,7 @@ backend/staticfiles/
 backend/media/
 backend/mosquitto/data/
 backend/mosquitto/log/
+backend/.run/
 # Flutter
 **/.dart_tool/
 **/build/
@@ -32,6 +33,9 @@ backend/mosquitto/log/
 **/.flutter-plugins-dependencies
 **/ios/Pods/
 **/ios/Flutter/ephemeral/
+**/android/app/.cxx/
+# APK di debug per test su dispositivo: rigenerati dalla build, mai in git (superano il limite GitHub)
+backend/static/downloads/*.apk
 # IDE / OS
 .DS_Store
 .idea/workspace.xml

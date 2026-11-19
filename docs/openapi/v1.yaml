@@ -1,0 +1,1308 @@
+openapi: 3.1.0
+info:
+  title: wid API
+  version: "16.0.0"
+  summary: API REST di wid — radar sociale di prossimità (GPS + BLE).
+  description: >
+    Tutte le API sono prefissate con `/api/v1/`. L'identità passa da OTP telefono / Apple
+    / Google (vedi ADR-0008); JWT (SimpleJWT) è usato solo come token di sessione dopo la
+    verifica dell'identità. Nessun dato GPS/UUID rotante è mai esposto o persistito oltre
+    i TTL descritti nelle ADR 0002-0009 (`docs/adr/`). Lingua di risposta: italiano.
+  contact:
+    name: wid — Lead Software Architect
+  license:
+    name: Proprietario — uso interno
+  x-wid-adr: ../adr/README.md
+servers:
+  - url: https://api.wid.app/api/v1
+    description: Produzione (AWS UE)
+  - url: http://localhost:8000/api/v1
+    description: Sviluppo locale (docker-compose)
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+
+tags:
+  - name: auth
+    description: Autenticazione OTP e sessione JWT.
+  - name: users
+    description: Profilo, albero tag, radar mode/intent, sicurezza community, GDPR.
+  - name: radar
+    description: UUID rotanti, posizione GPS volatile, handshake BLE, tap sui tag.
+  - name: chat
+    description: Sessioni di connessione, eventi di scoring E2EE, wipe.
+  - name: encounters
+    description: Storico degli incontri (EncounterHistory, T17).
+  - name: wallet
+    description: Wallet prepagato del merchant, ricariche Stripe.
+  - name: merchant
+    description: Profilo/tier merchant, lead aggregati, offerte lampo, coupon.
+  - name: notifications
+    description: Token push (FCM/APNs) e stato MQTT.
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ───────────────────────────── AUTH ─────────────────────────────
+  /auth/token/refresh/:
+    post:
+      tags: [auth]
+      summary: Rinnova l'access token JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh: { type: string }
+      responses:
+        "200":
+          description: Nuovo access token.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/token/logout/:
+    post:
+      tags: [auth]
+      summary: Logout — metti in blacklist il refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh: { type: string }
+      responses:
+        "200": { description: Token invalidato. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/auth/otp/request/:
+    post:
+      tags: [auth, users]
+      summary: Richiedi un codice OTP via SMS
+      description: >
+        La risposta è identica indipendentemente dal fatto che il numero sia già
+        registrato (anti-enumerazione, ADR-0008).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone_number]
+              properties:
+                phone_number: { type: string, example: "+393331234567" }
+      responses:
+        "200":
+          description: Messaggio generico di invio (sempre identico).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /users/auth/otp/verify/:
+    post:
+      tags: [auth, users]
+      summary: Verifica il codice OTP e ottieni i token di sessione
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone_number, otp_code]
+              properties:
+                phone_number: { type: string }
+                otp_code: { type: string, pattern: "^\\d{6}$" }
+      responses:
+        "200":
+          description: Login riuscito.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access: { type: string }
+                  refresh: { type: string }
+                  is_new_user: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── USERS ─────────────────────────────
+  /users/me/:
+    get:
+      tags: [users]
+      summary: Profilo dell'utente autenticato
+      responses:
+        "200":
+          description: Utente + profilo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [users]
+      summary: Aggiorna il profilo (sostituzione parziale ammessa)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileUpdate" }
+      responses:
+        "200":
+          description: Profilo aggiornato.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [users]
+      summary: Aggiorna parzialmente il profilo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileUpdate" }
+      responses:
+        "200":
+          description: Profilo aggiornato.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/me/photo/:
+    post:
+      tags: [users]
+      summary: Carica la foto profilo (max 5 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        "200":
+          description: Foto caricata.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/me/delete/:
+    delete:
+      tags: [users]
+      summary: Cancellazione definitiva dell'account (art. 17 GDPR)
+      responses:
+        "204": { description: Account cancellato. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/tags/:
+    get:
+      tags: [users]
+      summary: Elenco tag attivi (albero a 3 livelli)
+      parameters:
+        - name: macro
+          in: query
+          description: Filtra per slug della macro-categoria.
+          schema: { type: string, example: "musica" }
+      responses:
+        "200":
+          description: Lista tag.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Tag" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/tags/macros/:
+    get:
+      tags: [users]
+      summary: Elenco delle 8 macro-categorie (colore bolla, icona)
+      responses:
+        "200":
+          description: Lista macro.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TagMacro" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/radar/mode/:
+    post:
+      tags: [users, radar]
+      summary: Imposta la modalità radar (off / passive / active)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [off, passive, active] }
+      responses:
+        "200":
+          description: Modalità applicata.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  radar_mode: { type: string, enum: [off, passive, active] }
+                  radar_active: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /users/radar/toggle/:
+    post:
+      tags: [users, radar]
+      summary: Toggle di compatibilità radar (off ↔ passive)
+      responses:
+        "200":
+          description: Nuovo stato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  radar_mode: { type: string, enum: [off, passive, active] }
+                  radar_active: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /users/intent/:
+    post:
+      tags: [users]
+      summary: Imposta l'intento esclusivo (dating / friends / networking)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [intent]
+              properties:
+                intent: { type: string, enum: [dating, friends, networking] }
+      responses:
+        "200":
+          description: Intento applicato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  intent_mode: { type: string, enum: [dating, friends, networking] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/block/:
+    post:
+      tags: [users]
+      summary: Blocca un utente (silenzioso, permanente, bidirezionale)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Blocco applicato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [blocked] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /users/report/:
+    post:
+      tags: [users]
+      summary: Segnala un utente (implica blocco automatico)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, category, context]
+              properties:
+                user_id: { type: string, format: uuid }
+                category:
+                  type: string
+                  enum: [harassment, fake, inappropriate, minor, spam, other]
+                context:
+                  type: string
+                  enum: [radar, chat, profile]
+      responses:
+        "201":
+          description: Segnalazione registrata.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [reported] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── RADAR ─────────────────────────────
+  /radar/uuid/rotate/:
+    post:
+      tags: [radar]
+      summary: Genera un nuovo UUID rotante (TTL 15 min, solo Redis)
+      responses:
+        "200":
+          description: Nuovo UUID rotante.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rotating_uuid: { type: string }
+                  expires_at: { type: string, format: date-time }
+                  rotation_interval_minutes: { type: integer, example: 15 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /radar/position/:
+    post:
+      tags: [radar]
+      summary: Invia la posizione GPS (solo con radar acceso, TTL 10 min, mai su PostgreSQL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lon]
+              properties:
+                lat: { type: number, format: double, minimum: -90, maximum: 90 }
+                lon: { type: number, format: double, minimum: -180, maximum: 180 }
+      responses:
+        "200":
+          description: Posizione salvata su Redis.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stored: { type: boolean }
+                  ttl_seconds: { type: integer, example: 600 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /radar/handshake/:
+    post:
+      tags: [radar]
+      summary: Segnala gli UUID BLE rilevati e ottieni i match potenziali
+      description: >
+        Pipeline vincolante (ADR-0002, ADR-0003): blocchi → stato dell'altro → stesso
+        intento → preferenze dating → raggio per reputazione → Jaccard puro ≥ 0,60.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [detected_uuids]
+              properties:
+                detected_uuids:
+                  type: array
+                  items: { type: string }
+                  maxItems: 50
+                rssi_map:
+                  type: object
+                  additionalProperties: { type: number }
+                  description: Mappa uuid → RSSI (dBm).
+      responses:
+        "200":
+          description: Match rilevati (può essere vuoto — silenzio totale se nessuno passa i filtri).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matches:
+                    type: array
+                    items: { $ref: "#/components/schemas/RadarSession" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /radar/session/{session_id}/tap/:
+    post:
+      tags: [radar]
+      summary: Tocca un tag condiviso in una sessione radar (bolla)
+      description: >
+        Primo tap → "waiting". Tap dell'ALTRO utente sullo stesso tag → match e apertura
+        chat. La bolla scade dopo 60 s senza feedback di rifiuto (ADR-0003).
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tag_id]
+              properties:
+                tag_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Tap registrato o match confermato.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status: { type: string, enum: [waiting] }
+                      message: { type: string }
+                  - type: object
+                    properties:
+                      status: { type: string, enum: [matched] }
+                      chat_session_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── CHAT ─────────────────────────────
+  /chat/sessions/:
+    get:
+      tags: [chat]
+      summary: Sessioni di chat attive dell'utente
+      responses:
+        "200":
+          description: Elenco sessioni attive.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  sessions:
+                    type: array
+                    items: { $ref: "#/components/schemas/ChatSessionSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /chat/encounters/:
+    get:
+      tags: [encounters, chat]
+      summary: Storico degli incontri ("i tuoi incontri")
+      description: >
+        Creato solo quando entrambi gli utenti hanno scritto almeno un messaggio.
+        Nessun pulsante "ricontatta" (ADR-0005).
+      responses:
+        "200":
+          description: Elenco incontri visibili.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  encounters:
+                    type: array
+                    items: { $ref: "#/components/schemas/Encounter" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /chat/session/{session_id}/:
+    get:
+      tags: [chat]
+      summary: Dettaglio di una sessione di chat (score, layer, vista dell'altro utente)
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      responses:
+        "200":
+          description: Dettaglio sessione.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatSessionDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/send/:
+    post:
+      tags: [chat]
+      summary: "[Legacy, in dismissione M10] Invia un messaggio di testo via relay server"
+      description: >
+        Relay TRANSITORIO non E2EE: il contenuto passa dal backend senza essere salvato,
+        ma non è più la via consigliata. I nuovi client devono usare `/event/` (ADR-0005).
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, maxLength: 160 }
+      responses:
+        "200":
+          description: Messaggio inviato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [sent] }
+                  connection_score: { type: number }
+                  unlock_level: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/event/:
+    post:
+      tags: [chat]
+      summary: Registra un evento di scoring per client E2EE (solo metadati)
+      description: >
+        Il server riceve solo lunghezza/durata, mai il contenuto del messaggio
+        (ADR-0004, ADR-0005).
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, length]
+                  properties:
+                    type: { type: string, enum: [text] }
+                    length: { type: integer, minimum: 1, maximum: 160 }
+                - type: object
+                  required: [type, seconds]
+                  properties:
+                    type: { type: string, enum: [audio] }
+                    seconds: { type: number, minimum: 0.1, maximum: 20 }
+      responses:
+        "200":
+          description: Evento registrato, score ricalcolato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connection_score: { type: number }
+                  unlock_level: { type: integer, minimum: 1, maximum: 4 }
+                  blur_sigma: { type: number }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/ble-update/:
+    post:
+      tags: [chat]
+      summary: Aggiorna i minuti di copresenza BLE per lo scoring
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [minutes]
+              properties:
+                minutes: { type: number, minimum: 0.1, maximum: 60 }
+      responses:
+        "200":
+          description: Minuti registrati, score ricalcolato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connection_score: { type: number }
+                  unlock_level: { type: integer, minimum: 1, maximum: 4 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/layer4-consent/:
+    post:
+      tags: [chat]
+      summary: Dai il consenso esplicito per il Layer 4 (foto nitida)
+      description: Consenso bidirezionale, finestra di 24h, nessun sollecito (ADR-0004).
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      responses:
+        "200":
+          description: Consenso registrato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  layer4_consent_given: { type: boolean }
+                  unlock_level: { type: integer, minimum: 1, maximum: 4 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/close/:
+    post:
+      tags: [chat]
+      summary: Chiude la sessione (archivio locale cifrato per 7 giorni)
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      responses:
+        "200":
+          description: Sessione archiviata.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [archived] }
+                  message: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /chat/session/{session_id}/wipe/:
+    delete:
+      tags: [chat]
+      summary: Wipe totale e irreversibile (Kill-Signal MQTT)
+      parameters:
+        - $ref: "#/components/parameters/SessionId"
+      responses:
+        "200":
+          description: Sessione cancellata su entrambi i device.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [wiped] }
+                  message: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── WALLET ─────────────────────────────
+  /wallet/:
+    get:
+      tags: [wallet]
+      summary: Dettaglio wallet del merchant autenticato
+      responses:
+        "200":
+          description: Saldo e transazioni recenti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Wallet" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /wallet/deposit/:
+    post:
+      tags: [wallet]
+      summary: Crea un PaymentIntent Stripe per ricaricare il wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_eur]
+              properties:
+                amount_eur: { type: number, minimum: 1, example: 100 }
+      responses:
+        "200":
+          description: PaymentIntent creato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  client_secret: { type: string }
+                  payment_intent_id: { type: string }
+                  amount_eur: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /wallet/webhook/stripe/:
+    post:
+      tags: [wallet]
+      summary: Webhook Stripe (accredito idempotente del wallet)
+      description: >
+        Nessuna autenticazione JWT: la richiesta è autenticata dalla firma
+        `Stripe-Signature`. Idempotente sul `payment_intent.id` (ADR-0007).
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: Evento Stripe raw. }
+      responses:
+        "200":
+          description: Evento elaborato (o ignorato se non pertinente).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [ok] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  # ───────────────────────────── MERCHANT ─────────────────────────────
+  /merchant/profile/:
+    get:
+      tags: [merchant]
+      summary: Profilo e tier del merchant autenticato
+      responses:
+        "200":
+          description: Profilo merchant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [merchant]
+      summary: Crea/aggiorna il profilo merchant (il tier si cambia solo da admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantProfileUpdate" }
+      responses:
+        "200":
+          description: Profilo aggiornato.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantProfile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /merchant/leads/:
+    get:
+      tags: [merchant]
+      summary: Lead aggregati e anonimi nel geofence del locale
+      description: Sotto 5 persone il dettaglio per interesse non viene mostrato (k-anonimato).
+      responses:
+        "200":
+          description: Conteggio aggregato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_leads_nearby: { type: integer }
+                  radius_meters: { type: integer }
+                  leads_by_interest:
+                    type: object
+                    additionalProperties: { type: integer }
+                  merchant_visible: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /merchant/flash-offer/:
+    post:
+      tags: [merchant]
+      summary: Crea un'offerta lampo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FlashOfferCreate" }
+      responses:
+        "201":
+          description: Offerta creata.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  offer_id: { type: string, format: uuid }
+                  title: { type: string }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/PaymentRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /merchant/coupon/generate/:
+    post:
+      tags: [merchant]
+      summary: Genera un coupon/QR per un locale (lato app consumer)
+      description: >
+        Solo su richiesta, solo nel geofence del locale attivo; massimo 1 coupon
+        riscattato per utente per merchant ogni 7 giorni (ADR-0007).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [merchant_id]
+              properties:
+                merchant_id: { type: string, format: uuid }
+                offer_id: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Coupon generato con QR firmato (TTL 48h).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Coupon" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+
+  /merchant/coupon/validate/:
+    post:
+      tags: [merchant]
+      summary: Valida e riscatta un coupon via QR (lato app merchant)
+      description: >
+        Risposta `result`: `green` (valido), `orange` (già usato negli ultimi 7 gg),
+        `red` (non valido).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qr_payload, receipt_value]
+              properties:
+                qr_payload: { type: string, example: "wid://coupon/<token>" }
+                receipt_value: { type: number, minimum: 0.01 }
+      responses:
+        "200":
+          description: Coupon valido e riscattato (green).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CouponValidation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Coupon già usato negli ultimi 7 giorni (orange).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CouponValidation" }
+        "422":
+          description: QR/coupon non valido (red).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CouponValidation" }
+
+  # ─────────────────────────── NOTIFICATIONS ───────────────────────────
+  /notifications/device/register/:
+    post:
+      tags: [notifications]
+      summary: Registra il token push del dispositivo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string }
+                platform: { type: string, enum: [android, ios] }
+      responses:
+        "200":
+          description: Token registrato.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /notifications/mqtt/status/:
+    get:
+      tags: [notifications]
+      summary: Stato connessione MQTT e topic da sottoscrivere
+      responses:
+        "200":
+          description: Host/porta MQTT e topic personalizzati.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mqtt_host: { type: string }
+                  mqtt_port: { type: integer }
+                  qos: { type: integer }
+                  topics_to_subscribe:
+                    type: object
+                    additionalProperties: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Access token JWT (SimpleJWT) ottenuto da `/users/auth/otp/verify/`. L'identità
+        primaria resta OTP/Apple/Google (ADR-0008): questo token è solo la sessione.
+
+  parameters:
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      description: UUID della sessione (radar o chat).
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Richiesta non valida (dati mancanti o fuori dai vincoli bloccati).
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/Error"
+              - $ref: "#/components/schemas/ValidationError"
+    Unauthorized:
+      description: Token assente, scaduto o non valido.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Autenticato ma non autorizzato a questa azione (es. non merchant, radar non disponibile).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Risorsa non trovata o non accessibile all'utente corrente.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Stato incompatibile con l'operazione richiesta (es. radar spento, coupon già usato).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: Risorsa scaduta (es. bolla radar o offerta non più disponibile).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    PaymentRequired:
+      description: Wallet merchant esaurito o locale non attivo.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Limite di frequenza superato (OTP, tap sui tag, offerte lampo giornaliere).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BadGateway:
+      description: Errore del provider esterno (es. Stripe) non imputabile al client.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      description: Errore semplice a messaggio singolo, in italiano.
+      required: [error]
+      properties:
+        error: { type: string, example: "Risorsa non trovata." }
+
+    ValidationError:
+      type: object
+      description: Errore di validazione DRF, un array di messaggi per campo non valido.
+      additionalProperties:
+        type: array
+        items: { type: string }
+      example:
+        phone_number: ["Numero non valido."]
+
+    TagMacro:
+      type: object
+      properties:
+        slug: { type: string, example: "musica" }
+        name: { type: string, example: "Musica" }
+        color_hex: { type: string, example: "#FF6B9D" }
+        icon_name: { type: string }
+
+    Tag:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        emoji: { type: string }
+        category: { type: string, description: "slug della TagCategory" }
+        macro: { type: string, description: "slug della TagMacro" }
+        macro_name: { type: string }
+        color_hex: { type: string }
+
+    Profile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nickname: { type: string, maxLength: 30 }
+        bio: { type: string, maxLength: 160 }
+        birth_date: { type: [string, "null"], format: date }
+        age: { type: [integer, "null"] }
+        photo_url: { type: [string, "null"], format: uri }
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/Tag" }
+        intent_mode: { type: string, enum: [dating, friends, networking] }
+        radar_mode: { type: string, enum: [off, passive, active] }
+        radar_active: { type: boolean }
+        gender: { type: string, enum: ["", M, F, NB, NS] }
+        seeking: { type: string, enum: ["", M, F, A] }
+        dating_prefs_consent_at: { type: [string, "null"], format: date-time }
+        reputation_score: { type: integer, example: 100 }
+        ban_status: { type: string, enum: [none, monitored, suspended, review, banned] }
+        badge_founder: { type: boolean }
+        is_complete: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProfileUpdate:
+      type: object
+      description: >
+        Tutti i campi sono opzionali (`PATCH`/`PUT` con validazione parziale). `gender` e
+        `seeking` si salvano solo con `dating_prefs_consent: true` e intento `dating`
+        (ADR-0009); `dating_prefs_consent: false` cancella subito entrambi i campi.
+      properties:
+        nickname: { type: string, maxLength: 30 }
+        bio: { type: string, maxLength: 160 }
+        birth_date: { type: string, format: date }
+        age_confirmed: { type: boolean }
+        tag_ids:
+          type: array
+          items: { type: string, format: uuid }
+          minItems: 3
+          maxItems: 8
+        gender: { type: string, enum: [M, F, NB, NS] }
+        seeking: { type: string, enum: [M, F, A] }
+        dating_prefs_consent: { type: boolean }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        phone_number: { type: string }
+        auth_provider: { type: string, enum: [phone, apple, google] }
+        is_merchant: { type: boolean }
+        date_joined: { type: string, format: date-time }
+        profile: { $ref: "#/components/schemas/Profile" }
+
+    RadarSession:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        affinity: { type: number, description: "Jaccard puro, 0.0–1.0" }
+        shared_tags:
+          type: array
+          items: { $ref: "#/components/schemas/Tag" }
+        status: { type: string, enum: [shown, tapped, matched, expired] }
+        distance_meters: { type: [number, "null"] }
+        expires_at: { type: string, format: date-time }
+
+    ChatSessionSummary:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        unlock_level: { type: integer, minimum: 1, maximum: 4 }
+        blur_sigma: { type: number }
+        other_nickname: { type: string }
+        last_interaction_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+
+    ChatSessionDetail:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        status: { type: string, enum: [active, archived, closed, wiped] }
+        connection_score: { type: number }
+        unlock_level: { type: integer, minimum: 1, maximum: 4 }
+        blur_sigma: { type: number }
+        proximity_minutes: { type: number }
+        layer4_consent_given: { type: boolean }
+        both_have_written: { type: boolean }
+        expires_at: { type: string, format: date-time }
+        other_user:
+          type: object
+          properties:
+            nickname: { type: string }
+            unlock_level: { type: integer }
+            blur_sigma: { type: number }
+            bio: { type: string, description: "presente da Layer 2" }
+            age: { type: integer, description: "presente da Layer 3" }
+            photo_url: { type: string, format: uri, description: "presente da Layer 2" }
+        limits:
+          type: object
+          properties:
+            text_max_chars: { type: integer, example: 160 }
+            audio_max_seconds: { type: integer, example: 20 }
+
+    Encounter:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nickname: { type: string }
+        matched_at: { type: string, format: date-time }
+        location_area: { type: string }
+        shared_tags:
+          type: array
+          items: { $ref: "#/components/schemas/Tag" }
+        unlock_level_reached: { type: integer, minimum: 1, maximum: 4 }
+        went_out_together: { type: boolean }
+
+    Wallet:
+      type: object
+      properties:
+        balance: { type: string, example: "150.00" }
+        is_active: { type: boolean }
+        is_blocked: { type: boolean, deprecated: true, description: "= !is_active, mantenuto per compatibilità app merchant" }
+        low_balance: { type: boolean }
+        low_balance_threshold_eur: { type: number, example: 15 }
+        total_deposited: { type: string }
+        total_commissions_paid: { type: string }
+        recent_transactions:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [deposit, commission, refund] }
+              amount: { type: string }
+              balance_after: { type: string }
+              coupon_id: { type: [string, "null"], format: uuid }
+              created_at: { type: string, format: date-time }
+
+    MerchantProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        business_name: { type: string }
+        category:
+          type: string
+          enum: [bar, restaurant, club, cinema, wine_bar, food_stand, other]
+        description: { type: string, maxLength: 500 }
+        address: { type: string }
+        tier: { type: string, enum: [bronze, silver, gold] }
+        commission_rate: { type: string, example: "0.18" }
+        post_match_commission_rate: { type: string, example: "0.15" }
+        geofence_radius_meters: { type: integer, example: 50 }
+        flash_offers_per_day: { type: [integer, "null"] }
+        post_match_opt_in: { type: boolean }
+        onboarding_status: { type: string, enum: [pending, active, suspended] }
+        is_visible_on_radar: { type: boolean }
+        location:
+          type: object
+          properties:
+            latitude: { type: [number, "null"] }
+            longitude: { type: [number, "null"] }
+
+    MerchantProfileUpdate:
+      type: object
+      properties:
+        business_name: { type: string }
+        category:
+          type: string
+          enum: [bar, restaurant, club, cinema, wine_bar, food_stand, other]
+        description: { type: string, maxLength: 500 }
+        address: { type: string }
+        phone: { type: string }
+        post_match_opt_in: { type: boolean }
+        latitude: { type: number }
+        longitude: { type: number }
+
+    FlashOfferCreate:
+      type: object
+      required: [title, offer_type, offer_value]
+      properties:
+        title: { type: string, maxLength: 60 }
+        description: { type: string, maxLength: 200 }
+        offer_type: { type: string, enum: [percentage, fixed, gift] }
+        offer_value: { type: number, description: "percentuale (1-100) o importo in €" }
+        offer_estimated_value: { type: number, description: "obbligatorio se offer_type=gift" }
+        duration_minutes: { type: integer, default: 45 }
+        max_redemptions: { type: integer, default: 20 }
+
+    Coupon:
+      type: object
+      properties:
+        coupon_id: { type: string, format: uuid }
+        offer_type: { type: string, enum: [percentage, fixed, gift] }
+        offer_value: { type: string }
+        description: { type: string }
+        expires_at: { type: string, format: date-time }
+        qr_payload: { type: string, example: "wid://coupon/<token>" }
+        qr_code_base64: { type: string, description: "PNG del QR in base64" }
+        merchant:
+          type: object
+          properties:
+            name: { type: string }
+            address: { type: string }
+
+    CouponValidation:
+      type: object
+      required: [result]
+      properties:
+        result: { type: string, enum: [green, orange, red] }
+        reason: { type: string, description: "presente solo per orange/red" }
+        commission_amount: { type: string, description: "presente solo per green" }
