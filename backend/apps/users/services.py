@@ -43,9 +43,10 @@ def issue_otp(phone: str) -> str:
 
 def send_otp_sms(phone: str, code: str) -> None:
     """
-    Canale gratuito (M05): Telegram, se il numero è collegato al bot
-    (vedi apps.notifications.TelegramWebhookView). Un provider SMS a
-    pagamento resta da integrare per chi non ha collegato Telegram.
+    Canali gratuiti (M05), in ordine: Telegram se il numero è collegato al
+    bot (vedi apps.notifications.TelegramWebhookView), poi WhatsApp (Meta
+    Cloud API) che non richiede un collegamento preventivo. Un provider SMS
+    a pagamento resta da integrare per chi non ha nessuno dei due attivo.
     In sviluppo il codice compare anche nel log SOLO con DEBUG=True.
     """
     sent = False
@@ -55,6 +56,13 @@ def send_otp_sms(phone: str, code: str) -> None:
         sent = send_otp_via_telegram(phone, code)
     except Exception:
         logger.exception("Invio OTP via Telegram fallito per ***%s", phone[-3:])
+    if not sent:
+        try:
+            from apps.notifications.otp_channels import send_otp_via_whatsapp
+
+            sent = send_otp_via_whatsapp(phone, code)
+        except Exception:
+            logger.exception("Invio OTP via WhatsApp fallito per ***%s", phone[-3:])
     if not sent and settings.DEBUG:
         logger.info("OTP DEV per ***%s: %s", phone[-3:], code)
 

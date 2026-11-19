@@ -153,6 +153,17 @@ TELEGRAM_BOT_TOKEN = config("TELEGRAM_BOT_TOKEN", default="")
 TELEGRAM_BOT_USERNAME = config("TELEGRAM_BOT_USERNAME", default="")
 TELEGRAM_WEBHOOK_SECRET = config("TELEGRAM_WEBHOOK_SECRET", default="")
 
+# ─────────────────────────────────────────────────────────────────────────────
+# WhatsApp (Meta Cloud API) — secondo canale gratuito per l'invio dei codici
+# OTP (M05): usa il template "Authentication" pre-approvato da Meta, inviabile
+# a qualsiasi numero senza opt-in preventivo. Fallback dopo Telegram.
+# ─────────────────────────────────────────────────────────────────────────────
+WHATSAPP_ACCESS_TOKEN = config("WHATSAPP_ACCESS_TOKEN", default="")
+WHATSAPP_PHONE_NUMBER_ID = config("WHATSAPP_PHONE_NUMBER_ID", default="")
+WHATSAPP_OTP_TEMPLATE_NAME = config("WHATSAPP_OTP_TEMPLATE_NAME", default="otp_code")
+WHATSAPP_OTP_TEMPLATE_LANG = config("WHATSAPP_OTP_TEMPLATE_LANG", default="it")
+WHATSAPP_API_VERSION = config("WHATSAPP_API_VERSION", default="v21.0")
+
 # Topic MQTT — struttura gerarchica
 MQTT_TOPICS = {
     "radar_signal":   "wid/radar/{user_uuid}/signal",

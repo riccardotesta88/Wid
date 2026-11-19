@@ -1,9 +1,13 @@
 """
-wid — Invio OTP via canali gratuiti (M05). Telegram è l'unico canale live;
-WhatsApp resta un'interfaccia pronta per un provider futuro (Meta Cloud API
-o Twilio), qui non configurato per mancanza di credenziali verificate.
+wid — Invio OTP via canali gratuiti (M05). Telegram e WhatsApp (Meta Cloud
+API, template "Authentication") sono i canali live, nell'ordine; un
+provider SMS a pagamento resta da integrare per chi non ha collegato nessuno
+dei due.
 """
+import json
 import logging
+import urllib.error
+import urllib.request
 
 from django.conf import settings
 
@@ -22,10 +26,48 @@ def send_otp_via_telegram(phone: str, code: str) -> bool:
 
 def send_otp_via_whatsapp(phone: str, code: str) -> bool:
     """
-    Stub per un futuro provider WhatsApp (Meta Cloud API ha un livello gratuito
-    per conversazioni avviate dall'utente). Non attivo finché WHATSAPP_* non è
-    configurato: evita di promettere un invio che non parte davvero.
+    Invia l'OTP con il template "Authentication" di Meta Cloud API: a
+    differenza di Telegram non richiede che l'utente abbia scritto prima al
+    numero business, quindi funziona al primo accesso. Non attivo finché
+    WHATSAPP_ACCESS_TOKEN e WHATSAPP_PHONE_NUMBER_ID non sono configurati.
     """
-    if not getattr(settings, "WHATSAPP_ACCESS_TOKEN", ""):
+    token = getattr(settings, "WHATSAPP_ACCESS_TOKEN", "")
+    phone_number_id = getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "")
+    if not token or not phone_number_id:
         return False
-    return False
+
+    to_number = phone.lstrip("+")
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": to_number,
+        "type": "template",
+        "template": {
+            "name": settings.WHATSAPP_OTP_TEMPLATE_NAME,
+            "language": {"code": settings.WHATSAPP_OTP_TEMPLATE_LANG},
+            "components": [
+                {"type": "body", "parameters": [{"type": "text", "text": code}]},
+                {
+                    "type": "button",
+                    "sub_type": "url",
+                    "index": "0",
+                    "parameters": [{"type": "text", "text": code}],
+                },
+            ],
+        },
+    }
+    url = f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{phone_number_id}/messages"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError as exc:
+        logger.warning("Invio OTP via WhatsApp rifiutato (%s) per ***%s", exc.code, phone[-3:])
+        return False
+    except Exception:
+        logger.exception("Invio OTP via WhatsApp fallito per ***%s", phone[-3:])
+        return False
