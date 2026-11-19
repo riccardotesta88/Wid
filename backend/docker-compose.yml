@@ -5,6 +5,7 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     container_name: wid_postgres
+    platform: linux/amd64
     environment:
       POSTGRES_DB: wid_db
       POSTGRES_USER: wid_user

@@ -21,6 +21,18 @@ if not SECRET_KEY:
         raise RuntimeError("SECRET_KEY obbligatoria quando DEBUG=False")
     SECRET_KEY = "dev-only-insecure-key"  # solo sviluppo locale
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
+# Tunnel Cloudflare (back-office "Tunnel", apps.backoffice.tunnel): dominio effimero *.trycloudflare.com
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="https://*.trycloudflare.com").split(",")
+
+# Cookie di sessione delle webapp (merchant_portal, backoffice): Secure/HttpOnly/SameSite=Lax
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Django admin: percorso non standard, solo per superuser (vedi core/admin.py)
+ADMIN_URL_PATH = config("ADMIN_URL_PATH", default="staff-django-admin-7f21/")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # APPLICAZIONI INSTALLATE
@@ -50,6 +62,10 @@ LOCAL_APPS = [
     "apps.wallet",
     "apps.merchant",
     "apps.notifications",
+    # Webapp di gestione (Piano V16 §16): HTMX, nessuna regola di business propria
+    "django_htmx",
+    "apps.merchant_portal",
+    "apps.backoffice",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -66,6 +82,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django_htmx.middleware.HtmxMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"
@@ -128,6 +145,14 @@ MQTT_ENABLED = config("MQTT_ENABLED", default=True, cast=bool)
 MQTT_KEEPALIVE = 60
 MQTT_QOS = 1
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Telegram — canale gratuito per l'invio dei codici OTP (M05, in attesa del
+# provider SMS reale). Il numero si collega al bot condividendo il contatto.
+# ─────────────────────────────────────────────────────────────────────────────
+TELEGRAM_BOT_TOKEN = config("TELEGRAM_BOT_TOKEN", default="")
+TELEGRAM_BOT_USERNAME = config("TELEGRAM_BOT_USERNAME", default="")
+TELEGRAM_WEBHOOK_SECRET = config("TELEGRAM_WEBHOOK_SECRET", default="")
+
 # Topic MQTT — struttura gerarchica
 MQTT_TOPICS = {
     "radar_signal":   "wid/radar/{user_uuid}/signal",
@@ -174,6 +199,7 @@ REST_FRAMEWORK = {
         "anon": "100/hour",
         "otp_request": "5/hour",   # per IP — anti abuso SMS
         "otp_verify": "20/hour",
+        "social_login": "20/hour",  # ADR-0011
         "radar_tap": "10/min",     # V16: max 10 tap/min
     },
 }
@@ -274,6 +300,12 @@ OTP_TTL_MINUTES = 5
 OTP_MAX_ATTEMPTS = 5
 MIN_AGE_YEARS = 18
 
+# Social login (ADR-0011) — verifica server-side del token, mai fiducia nel client
+GOOGLE_OAUTH_CLIENT_ID = config("GOOGLE_OAUTH_CLIENT_ID", default="")
+APPLE_CLIENT_ID = config("APPLE_CLIENT_ID", default="")  # Services ID Apple
+FACEBOOK_APP_ID = config("FACEBOOK_APP_ID", default="")
+FACEBOOK_APP_SECRET = config("FACEBOOK_APP_SECRET", default="")
+
 # ─────────────────────────────────────────────────────────────────────────────
 # TEMPLATES, STATIC, MEDIA
 # ─────────────────────────────────────────────────────────────────────────────
@@ -295,6 +327,7 @@ TEMPLATES = [
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]  # CSS/JS condivisi delle webapp (merchant_portal, backoffice, sito)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

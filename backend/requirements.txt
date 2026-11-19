@@ -14,7 +14,7 @@ pymongo==4.7.2
 
 # ── Redis + Caching ──────────────────────────
 django-redis==5.4.0
-redis==5.0.4
+redis==6.2.0
 
 # ── MQTT Client ──────────────────────────────
 paho-mqtt==2.1.0
@@ -32,6 +32,11 @@ Pillow==11.3.0
 # ── Sicurezza & Crittografia ─────────────────
 cryptography==44.0.3
 PyJWT==2.8.0
+google-auth==2.35.0  # ADR-0011: verifica id_token di Google Sign-In
+pyotp==2.9.0
+
+# ── Webapp di gestione (merchant_portal, backoffice) ──
+django-htmx==1.19.0
 
 # ── Task Queue Asincrono ─────────────────────
 celery==5.4.0
