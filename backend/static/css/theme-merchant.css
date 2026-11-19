@@ -1,0 +1,13 @@
+/* wid — Variante Orange per il portale merchant (Piano V16 §16). */
+:root {
+  --brand-accent: var(--accent-spark);
+  --surface-bg: var(--violet-void);
+  --surface-text: var(--violet-haze);
+  --nav-bg: var(--violet-deep);
+  --nav-text: var(--violet-mist);
+  --nav-active-bg: var(--violet-nebula);
+  --card-bg: var(--violet-night);
+  --input-bg: var(--violet-deep);
+  --input-border: var(--violet-nebula);
+  --table-border: var(--violet-nebula);
+}

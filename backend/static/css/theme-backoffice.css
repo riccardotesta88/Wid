@@ -1,0 +1,14 @@
+/* wid — Variante Light per il back-office (Piano V16 §16). */
+:root {
+  --brand-accent: var(--violet-signal);
+  --surface-bg: #F7F7FB;
+  --surface-text: var(--violet-void);
+  --nav-bg: #FFFFFF;
+  --nav-text: var(--violet-night);
+  --nav-active-bg: var(--violet-haze);
+  --card-bg: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --input-border: #D8D4EE;
+  --table-border: #E5E2F5;
+}
+.wid-nav { border-right: 1px solid var(--table-border); }

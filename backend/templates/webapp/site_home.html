@@ -1,0 +1,58 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-site.css' %}">{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<div class="site-page">
+  <div class="site-hero">
+    <div class="site-radar" aria-hidden="true">
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="core"></div>
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+
+    <h1 class="site-wordmark">wid</h1>
+    <p class="tagline">C'è sempre qualcuno vicino a te che non sai di dover conoscere.</p>
+    <p class="sub">Un segnale, un incontro, poi il resto viene da sé.</p>
+  </div>
+
+  <div class="site-flow" aria-hidden="true">
+    <div class="site-flow-step">
+      <div class="icon">📡</div>
+      <p>Qualcosa si accende<br>quando sei vicino</p>
+    </div>
+    <div class="site-flow-step">
+      <div class="icon">✨</div>
+      <p>Se scatta per entrambi,<br>si apre un varco</p>
+    </div>
+    <div class="site-flow-step">
+      <div class="icon">🥂</div>
+      <p>E c'è già un posto<br>dove andare</p>
+    </div>
+  </div>
+
+  <div class="site-audience">
+    <div class="site-audience-card">
+      <span class="icon">🙂</span>
+      <h3>Per te</h3>
+      <p>Niente profili da scorrere all'infinito. wid si accorge di chi hai davvero vicino, non di chi è lontano ma interessante sulla carta.</p>
+      <a href="{% static 'downloads/wid-consumer-debug.apk' %}">Scarica l'app per Android (anteprima) →</a>
+      <p class="muted" style="font-size:0.85rem;margin-top:4px;">Build di prova per Android. Dal telefono: scarica, apri il file, consenti l'installazione da questa origine se richiesto.</p>
+    </div>
+    <div class="site-audience-card">
+      <span class="icon">🏠</span>
+      <h3>Per il tuo locale</h3>
+      <p>Ogni incontro può diventare un cliente in più alla porta. Offerte, coupon e cassa, tutto da un unico portale.</p>
+      <a href="{% url 'merchant_portal:login' %}">Entra nel portale merchant →</a>
+      <br>
+      <a href="{% static 'downloads/wid-merchant-debug.apk' %}">Scarica l'app merchant per Android (anteprima) →</a>
+    </div>
+  </div>
+
+  <div class="site-footer">
+    <a href="{% url 'merchant_portal:login' %}">Sei un locale?</a>
+    <a href="{% url 'backoffice:login' %}">Staff wid</a>
+  </div>
+</div>
+{% endblock %}

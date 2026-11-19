@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wid — presentazione</title>
+<style>
+  :root {
+    --violet-void: #0D0B1A; --violet-night: #1E1245; --violet-nebula: #2D1B69;
+    --violet-core: #4C2FA0; --violet-signal: #6C63FF; --violet-aura: #A78BFA;
+    --violet-mist: #C4B5FD; --violet-haze: #EDE9FE;
+    --accent-spark: #F97316; --accent-ember: #FB923C; --accent-glow: #FDB274; --accent-dawn: #FED7AA;
+    --ink: #F5F3FF;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--violet-void); color: var(--ink);
+    font-family: 'Nunito Sans', -apple-system, system-ui, sans-serif; overflow-x: hidden; }
+  h1, h2, h3 { font-family: 'Nunito', -apple-system, system-ui, sans-serif; margin: 0; }
+  .deck { scroll-snap-type: y mandatory; overflow-y: scroll; height: 100vh; }
+  .slide { scroll-snap-align: start; min-height: 100vh; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; padding: 48px 24px; position: relative;
+    text-align: center; }
+  .slide::before { content: ""; position: absolute; inset: 0; z-index: 0;
+    background: radial-gradient(circle at 50% 30%, var(--violet-nebula), var(--violet-void) 70%); }
+  .slide > * { position: relative; z-index: 1; }
+  .kicker { text-transform: uppercase; letter-spacing: 3px; font-size: 0.8rem; color: var(--violet-aura);
+    font-weight: 700; margin-bottom: 16px; }
+  .slide h1 { font-size: clamp(2.2rem, 6vw, 4.2rem); font-weight: 900; line-height: 1.1; max-width: 900px;
+    background: linear-gradient(135deg, var(--ink), var(--violet-mist));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .slide h2 { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 800; max-width: 820px; margin-bottom: 24px; }
+  .slide p.lead { font-size: clamp(1.05rem, 2vw, 1.35rem); max-width: 720px; color: var(--violet-haze);
+    line-height: 1.6; margin: 20px 0 0; }
+  .wordmark { font-weight: 900; font-size: 1.4rem; }
+  .wordmark .dot { color: var(--accent-spark); }
+  .pulse { width: 140px; height: 140px; border-radius: 50%; margin: 32px auto;
+    background: radial-gradient(circle, var(--violet-signal), var(--violet-core));
+    box-shadow: 0 0 60px var(--violet-signal); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.12); opacity: 1; } }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap: 20px; max-width: 980px;
+    margin-top: 32px; }
+  .tile { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
+    padding: 28px 20px; backdrop-filter: blur(6px); }
+  .tile .emoji { font-size: 2.2rem; display: block; margin-bottom: 10px; }
+  .tile h3 { font-size: 1.1rem; margin-bottom: 8px; }
+  .tile p { font-size: 0.92rem; color: var(--violet-haze); margin: 0; line-height: 1.5; }
+  .steps { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 980px; margin-top: 28px; }
+  .step { flex: 1 1 220px; background: rgba(255,255,255,0.05); border-radius: 18px; padding: 24px 18px;
+    border: 1px solid rgba(255,255,255,0.1); }
+  .step .num { font-size: 0.75rem; color: var(--accent-glow); font-weight: 800; letter-spacing: 2px; }
+  .cta { display: inline-block; margin-top: 36px; padding: 16px 36px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--accent-spark), var(--accent-ember)); color: #1a0f00;
+    font-weight: 800; font-size: 1.05rem; text-decoration: none; box-shadow: 0 10px 30px rgba(249,115,22,0.35); }
+  .pill-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+  .pill { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 999px;
+    padding: 8px 18px; font-size: 0.85rem; font-weight: 700; color: var(--violet-mist); }
+  .nav-dots { position: fixed; right: 20px; top: 50%; transform: translateY(-50%); z-index: 10;
+    display: flex; flex-direction: column; gap: 10px; }
+  .nav-dots a { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.25);
+    display: block; transition: background 0.2s; }
+  .nav-dots a:hover { background: var(--accent-glow); }
+  .slide-index { position: absolute; top: 24px; left: 28px; font-size: 0.75rem; color: rgba(255,255,255,0.4);
+    font-weight: 700; letter-spacing: 1px; }
+  footer.note { position: absolute; bottom: 20px; font-size: 0.72rem; color: rgba(255,255,255,0.35); }
+  @media print {
+    .nav-dots { display: none; }
+    .deck { height: auto; overflow: visible; }
+    .slide { min-height: 100vh; page-break-after: always; scroll-snap-align: none; }
+  }
+  @media (max-width: 640px) {
+    .grid3 { grid-template-columns: 1fr; }
+    .nav-dots { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="nav-dots">
+  <a href="#s1"></a><a href="#s2"></a><a href="#s3"></a><a href="#s4"></a><a href="#s5"></a>
+  <a href="#s6"></a><a href="#s7"></a><a href="#s8"></a>
+</div>
+<div class="deck">
+
+  <section class="slide" id="s1">
+    <span class="slide-index">01 / 08</span>
+    <div class="kicker">what i do?</div>
+    <div class="wordmark">wid<span class="dot">.</span></div>
+    <div class="pulse"></div>
+    <h1>Il radar sociale di prossimità</h1>
+    <p class="lead">GPS + Bluetooth Low Energy fanno incontrare persone compatibili, fisicamente vicine, in tempo reale.</p>
+  </section>
+
+  <section class="slide" id="s2">
+    <span class="slide-index">02 / 08</span>
+    <div class="kicker">Il problema</div>
+    <h2>Le app di incontri si vivono dietro uno schermo, lontano da dove si è davvero</h2>
+    <p class="lead">Swipe su foto di persone a chilometri di distanza, locali senza modo di raggiungere chi è già lì, nessun ponte reale tra "online" e "stasera, qui".</p>
+  </section>
+
+  <section class="slide" id="s3">
+    <span class="slide-index">03 / 08</span>
+    <div class="kicker">La soluzione</div>
+    <h2>Prima si incontra, poi si scopre la foto</h2>
+    <div class="grid3">
+      <div class="tile"><span class="emoji">📡</span><h3>Radar fisico</h3><p>BLE fino a 30 m, wake-up GPS a ~100 m: il radar si accende solo quando qualcuno compatibile è davvero vicino.</p></div>
+      <div class="tile"><span class="emoji">🫧</span><h3>Profilo alla cieca</h3><p>Niente foto subito: nickname, poi bio, poi età — tutto si sblocca con l'interazione reale, non con uno swipe.</p></div>
+      <div class="tile"><span class="emoji">💬</span><h3>Chat effimera</h3><p>Testo e audio brevi, mai salvati dal server: la conversazione vive e poi si archivia.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" id="s4">
+    <span class="slide-index">04 / 08</span>
+    <div class="kicker">Come funziona</div>
+    <h2>Dall'incontro alla connessione, in tre passi</h2>
+    <div class="steps">
+      <div class="step"><div class="num">STEP 1</div><h3>Qualcosa si accende</h3><p>Due radar si incrociano: tag di interesse condivisi (3–8 a testa) emergono come bolle, senza foto né nomi.</p></div>
+      <div class="step"><div class="num">STEP 2</div><h3>Il varco si apre</h3><p>Se il tap è reciproco sullo stesso tag, si apre una chat. Parlare, condividere audio e stare fisicamente vicini fa salire uno score.</p></div>
+      <div class="step"><div class="num">STEP 3</div><h3>Il profilo si svela</h3><p>Bio e foto sfocata, poi età, poi — solo con consenso reciproco — la foto nitida. Ogni passo è guadagnato, non regalato.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" id="s5">
+    <span class="slide-index">05 / 08</span>
+    <div class="kicker">Il loop B2B</div>
+    <h2>Ogni match è un'occasione per un locale del territorio</h2>
+    <p class="lead">Dopo il match, l'app propone l'offerta di un locale partner nelle vicinanze. Il merchant paga una commissione solo quando l'offerta viene davvero riscattata — zero rischio, zero costi fissi.</p>
+    <div class="pill-row">
+      <span class="pill">Bronze 18%</span><span class="pill">Silver 15%</span><span class="pill">Gold 12%</span>
+      <span class="pill">Wallet prepagato</span><span class="pill">QR firmato alla cassa</span>
+    </div>
+  </section>
+
+  <section class="slide" id="s6">
+    <span class="slide-index">06 / 08</span>
+    <div class="kicker">Fiducia e privacy</div>
+    <h2>Progettato per essere sicuro, non solo per sembrarlo</h2>
+    <div class="grid3">
+      <div class="tile"><span class="emoji">🔒</span><h3>Dati volatili</h3><p>Posizione e identificativi radar vivono solo in cache, mai su database permanente. Si cancellano allo spegnimento.</p></div>
+      <div class="tile"><span class="emoji">🇪🇺</span><h3>GDPR by design</h3><p>Dati sensibili (genere, preferenze) sempre facoltativi, sempre revocabili, mai visti da nessuno se non dal possessore.</p></div>
+      <div class="tile"><span class="emoji">🛡️</span><h3>Reputazione</h3><p>Sistema di reputazione e segnalazioni che protegge la community senza automatismi ciechi: ogni sospensione è rivista da una persona.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" id="s7">
+    <span class="slide-index">07 / 08</span>
+    <div class="kicker">Il lancio</div>
+    <h2>Si parte dal territorio, non dalla scala</h2>
+    <p class="lead">Città pilota: Alba, Asti e Cuneo. Debutto alla Douja d'Or di Asti, settembre 2027 — dove il primo radar si accenderà davvero.</p>
+    <div class="pill-row">
+      <span class="pill">📍 Alba</span><span class="pill">📍 Asti</span><span class="pill">📍 Cuneo</span>
+      <span class="pill">🍷 Douja d'Or 2027</span>
+    </div>
+  </section>
+
+  <section class="slide" id="s8">
+    <span class="slide-index">08 / 08</span>
+    <div class="wordmark">wid<span class="dot">.</span></div>
+    <h1>Il prossimo incontro è più vicino di quanto pensi</h1>
+    <a class="cta" href="mailto:?subject=wid">Parliamone</a>
+    <footer class="note">wid — documento interno, non distribuire al pubblico senza autorizzazione.</footer>
+  </section>
+
+</div>
+</body>
+</html>
