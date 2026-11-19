@@ -33,6 +33,8 @@ backend/.run/
 **/.flutter-plugins-dependencies
 **/ios/Pods/
 **/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
 **/android/app/.cxx/
 # APK di debug per test su dispositivo: rigenerati dalla build, mai in git (superano il limite GitHub)
 backend/static/downloads/*.apk
