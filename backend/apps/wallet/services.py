@@ -40,6 +40,27 @@ def charge_commission(merchant_user, commission: Decimal, coupon, receipt_value:
     }
 
 
+@transaction.atomic
+def admin_refund(merchant_user, amount: Decimal, notes: str = "") -> dict:
+    """Rimborso manuale dal back-office (motivazione obbligatoria, loggata in AdminAuditLog)."""
+    wallet = MerchantWallet.objects.select_for_update().filter(merchant=merchant_user).first()
+    if not wallet:
+        return {"success": False, "error": "Wallet non configurato."}
+    before = wallet.balance
+    wallet.balance += amount
+    wallet.total_commissions_paid = max(Decimal("0.00"), wallet.total_commissions_paid - amount)
+    wallet.save(update_fields=["balance", "total_commissions_paid", "updated_at"])
+    WalletTransaction.objects.create(
+        wallet=wallet,
+        transaction_type="refund",
+        amount=amount,
+        balance_before=before,
+        balance_after=wallet.balance,
+        notes=notes,
+    )
+    return {"success": True, "new_balance": str(wallet.balance)}
+
+
 def credit_deposit(user_id: str, amount_eur: Decimal, stripe_intent_id: str) -> bool:
     """Accredita un deposito. Restituisce False se l'intent era già stato accreditato."""
     from apps.users.models import User

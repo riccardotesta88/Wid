@@ -130,37 +130,10 @@ class FlashOfferCreateView(APIView):
         mp, err = _merchant_or_404(request.user)
         if err:
             return err
-        if not mp.is_visible_on_radar:
-            return Response({"error": "Wallet esaurito o locale non attivo."}, status=status.HTTP_402_PAYMENT_REQUIRED)
-        limit = mp.tier_config["flash_per_day"]
-        if limit is not None and services.flash_offers_today(mp) >= limit:
-            return Response({"error": f"Limite di {limit} offerte lampo al giorno per il tier {mp.tier}."}, status=429)
-
-        offer_type = request.data.get("offer_type", "percentage")
         try:
-            offer_value = Decimal(str(request.data.get("offer_value", request.data.get("discount_percentage", 20))))
-            estimated = request.data.get("offer_estimated_value")
-            estimated = Decimal(str(estimated)) if estimated not in (None, "") else None
-        except InvalidOperation:
-            return Response({"error": "Valori offerta non validi."}, status=400)
-        if offer_type not in ("percentage", "fixed", "gift"):
-            return Response({"error": "offer_type non valido."}, status=400)
-        if offer_type == "percentage" and not 0 < offer_value <= 100:
-            return Response({"error": "Percentuale tra 1 e 100."}, status=400)
-        if offer_type == "gift" and not estimated:
-            return Response({"error": "Per l'omaggio indica il valore stimato."}, status=400)
-
-        duration = min(int(request.data.get("duration_minutes", 45)), settings.FLASH_OFFER_MAX_DURATION_MINUTES)
-        offer = FlashOffer.objects.create(
-            merchant=mp,
-            title=str(request.data.get("title", "Offerta lampo"))[:60],
-            description=str(request.data.get("description", ""))[:200],
-            offer_type=offer_type,
-            offer_value=offer_value,
-            offer_estimated_value=estimated,
-            max_redemptions=int(request.data.get("max_redemptions", 20)),
-            expires_at=timezone.now() + timedelta(minutes=duration),
-        )
+            offer = services.create_flash_offer(mp, request.data)
+        except services.FlashOfferError as e:
+            return Response({"error": str(e)}, status=e.status_code)
         payload = {
             "event": "flash_offer",
             "offer_id": str(offer.id),

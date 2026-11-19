@@ -8,17 +8,18 @@ wid — Score di connessione e sblocco progressivo (funzioni pure, Piano V16 §4
 from django.conf import settings
 
 
-def connection_score(proximity_minutes: float, text_messages: int, audio_messages: int) -> float:
-    return round(
-        proximity_minutes * settings.SCORE_WEIGHT_BLE_MINUTE
-        + text_messages * settings.SCORE_WEIGHT_TEXT
-        + audio_messages * settings.SCORE_WEIGHT_AUDIO,
-        2,
+def connection_score(
+    proximity_minutes: float, text_messages: int, audio_messages: int,
+    weights: tuple[float, float, float] | None = None,
+) -> float:
+    w_ble, w_text, w_audio = weights or (
+        settings.SCORE_WEIGHT_BLE_MINUTE, settings.SCORE_WEIGHT_TEXT, settings.SCORE_WEIGHT_AUDIO
     )
+    return round(proximity_minutes * w_ble + text_messages * w_text + audio_messages * w_audio, 2)
 
 
-def unlock_layer(score: float, mutual_layer4_consent: bool = False) -> int:
-    t = settings.UNLOCK_LAYER_THRESHOLDS
+def unlock_layer(score: float, mutual_layer4_consent: bool = False, thresholds: dict | None = None) -> int:
+    t = thresholds or settings.UNLOCK_LAYER_THRESHOLDS
     if score >= t[4] and mutual_layer4_consent:
         return 4
     if score >= t[3]:

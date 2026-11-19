@@ -6,7 +6,7 @@ import base64
 import io
 import math
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import qrcode
 from django.conf import settings
@@ -15,7 +15,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .models import Coupon, MerchantProfile
+from .models import Coupon, FlashOffer, MerchantProfile
 
 QR_SALT = "wid.coupon.qr"
 QR_PREFIX = "wid://coupon/"
@@ -70,9 +70,115 @@ def recently_redeemed(user, merchant) -> bool:
     return Coupon.objects.filter(user=user, merchant=merchant, status="redeemed", redeemed_at__gte=since).exists()
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Back-office: approvazione onboarding, tier, promozione 0% (motivazione in AdminAuditLog)
+# ─────────────────────────────────────────────────────────────────────────────
+@transaction.atomic
+def register_merchant(user, business_name: str, category: str, address: str, description: str = "", phone: str = "") -> MerchantProfile:
+    """
+    Crea l'anagrafica di un nuovo locale, in stato 'pending' (serve approvazione back-office).
+    `user` è già autenticato (OTP) o creato dallo staff — qui si crea solo il profilo merchant.
+    """
+    from apps.merchant_portal.services import ensure_owner_staff
+
+    if hasattr(user, "merchant_profile"):
+        raise ValueError("Questo numero ha già un'anagrafica merchant.")
+    if category not in dict(MerchantProfile.CATEGORY_CHOICES):
+        raise ValueError("Categoria non valida.")
+    if not business_name.strip() or not address.strip():
+        raise ValueError("Nome del locale e indirizzo sono obbligatori.")
+    user.is_merchant = True
+    user.save(update_fields=["is_merchant"])
+    merchant = MerchantProfile.objects.create(
+        user=user, business_name=business_name.strip(), category=category,
+        address=address.strip(), description=description.strip(), phone=phone.strip(),
+    )
+    ensure_owner_staff(merchant)
+    return merchant
+
+
+def update_merchant_profile(merchant: MerchantProfile, **fields) -> None:
+    """Aggiorna l'anagrafica (back-office): solo i campi passati, mai tier/stato (vedi azioni dedicate)."""
+    allowed = {"business_name", "category", "description", "address", "phone"}
+    unknown = set(fields) - allowed
+    if unknown:
+        raise ValueError(f"Campi non gestiti: {', '.join(unknown)}.")
+    if "category" in fields and fields["category"] not in dict(MerchantProfile.CATEGORY_CHOICES):
+        raise ValueError("Categoria non valida.")
+    for key, value in fields.items():
+        setattr(merchant, key, value.strip() if isinstance(value, str) else value)
+    merchant.save(update_fields=list(fields))
+
+
+def approve_merchant(merchant: MerchantProfile) -> None:
+    merchant.onboarding_status = "active"
+    merchant.save(update_fields=["onboarding_status"])
+
+
+def suspend_merchant(merchant: MerchantProfile) -> None:
+    merchant.onboarding_status = "suspended"
+    merchant.save(update_fields=["onboarding_status"])
+
+
+def set_tier(merchant: MerchantProfile, tier: str) -> None:
+    if tier not in dict(MerchantProfile.TIERS):
+        raise ValueError("Tier non valido.")
+    merchant.tier = tier
+    merchant.save(update_fields=["tier"])
+
+
+def grant_zero_commission(merchant: MerchantProfile, until) -> None:
+    merchant.zero_commission_until = until
+    merchant.save(update_fields=["zero_commission_until"])
+
+
 def flash_offers_today(merchant) -> int:
     start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
     return merchant.flash_offers.filter(started_at__gte=start).count()
+
+
+class FlashOfferError(ValueError):
+    """Errore di validazione/limite per la creazione di un'offerta lampo."""
+
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+@transaction.atomic
+def create_flash_offer(merchant: MerchantProfile, data: dict) -> FlashOffer:
+    """Usata sia dall'API (apps.merchant.views) sia dal portale merchant (apps.merchant_portal.views)."""
+    if not merchant.is_visible_on_radar:
+        raise FlashOfferError("Wallet esaurito o locale non attivo.", 402)
+    limit = merchant.tier_config["flash_per_day"]
+    if limit is not None and flash_offers_today(merchant) >= limit:
+        raise FlashOfferError(f"Limite di {limit} offerte lampo al giorno per il tier {merchant.tier}.", 429)
+
+    offer_type = data.get("offer_type", "percentage")
+    if offer_type not in ("percentage", "fixed", "gift"):
+        raise FlashOfferError("offer_type non valido.")
+    try:
+        offer_value = Decimal(str(data.get("offer_value", data.get("discount_percentage", 20))))
+        estimated = data.get("offer_estimated_value")
+        estimated = Decimal(str(estimated)) if estimated not in (None, "") else None
+    except InvalidOperation as e:
+        raise FlashOfferError("Valori offerta non validi.") from e
+    if offer_type == "percentage" and not 0 < offer_value <= 100:
+        raise FlashOfferError("Percentuale tra 1 e 100.")
+    if offer_type == "gift" and not estimated:
+        raise FlashOfferError("Per l'omaggio indica il valore stimato.")
+
+    duration = min(int(data.get("duration_minutes", 45)), settings.FLASH_OFFER_MAX_DURATION_MINUTES)
+    return FlashOffer.objects.create(
+        merchant=merchant,
+        title=str(data.get("title", "Offerta lampo"))[:60],
+        description=str(data.get("description", ""))[:200],
+        offer_type=offer_type,
+        offer_value=offer_value,
+        offer_estimated_value=estimated,
+        max_redemptions=int(data.get("max_redemptions", 20)),
+        expires_at=timezone.now() + timedelta(minutes=duration),
+    )
 
 
 def commission_base(coupon: Coupon, receipt_value: Decimal) -> Decimal:

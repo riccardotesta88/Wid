@@ -24,7 +24,7 @@ from core.mqtt_client import send_radar_signal
 
 from . import registry
 from .affinity import calculate_affinity, get_top_shared_tags
-from .models import RadarSession
+from .models import MatchingConfig, RadarSession
 
 logger = logging.getLogger("apps")
 
@@ -128,7 +128,9 @@ class HandshakeView(APIView):
             if distance is not None and distance > max_range:
                 continue
             # 6) affinità
-            affinity = calculate_affinity(my_tags, other.get_tag_vector())
+            affinity = calculate_affinity(
+                my_tags, other.get_tag_vector(), threshold=float(MatchingConfig.current().affinity_threshold)
+            )
             if not affinity.passes_threshold:
                 continue  # silenzio totale
 

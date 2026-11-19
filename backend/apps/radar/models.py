@@ -5,6 +5,7 @@ RadarSession: rilevamento tra due utenti compatibili (stesso intento, Jaccard �
 nessun blocco). Gli UUID rotanti NON sono più su PostgreSQL: vedi apps.radar.registry.
 """
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -60,3 +61,51 @@ class RadarSession(models.Model):
 
     def involves(self, user) -> bool:
         return user.pk in (self.user_a_id, self.user_b_id)
+
+
+class MatchingConfig(models.Model):
+    """
+    Parametri configurabili dell'algoritmo di matching e sblocco (ADR-0010).
+    Riga singola (pk=1): i default coincidono con le costanti V16 in settings.py.
+    Ogni modifica passa dal back-office (superadmin) ed è tracciata in AdminAuditLog.
+    """
+
+    affinity_threshold = models.DecimalField(max_digits=3, decimal_places=2, default=Decimal("0.60"))
+    tags_min_per_user = models.PositiveSmallIntegerField(default=3)
+    tags_max_per_user = models.PositiveSmallIntegerField(default=8)
+    score_weight_ble_minute = models.PositiveSmallIntegerField(default=1)
+    score_weight_text = models.PositiveSmallIntegerField(default=2)
+    score_weight_audio = models.PositiveSmallIntegerField(default=3)
+    layer1_threshold = models.PositiveSmallIntegerField(default=0)
+    layer2_threshold = models.PositiveSmallIntegerField(default=20)
+    layer3_threshold = models.PositiveSmallIntegerField(default=60)
+    layer4_threshold = models.PositiveSmallIntegerField(default=60)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "matching_config"
+
+    CACHE_KEY = "matching_config:current"
+
+    @classmethod
+    def current(cls) -> "MatchingConfig":
+        from django.core.cache import cache
+
+        obj = cache.get(cls.CACHE_KEY)
+        if obj is None:
+            obj, _ = cls.objects.get_or_create(pk=1)
+            cache.set(cls.CACHE_KEY, obj, 300)
+        return obj
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+
+        cache.set(self.CACHE_KEY, self, 300)
+
+    def layer_thresholds(self) -> dict:
+        return {1: self.layer1_threshold, 2: self.layer2_threshold, 3: self.layer3_threshold, 4: self.layer4_threshold}

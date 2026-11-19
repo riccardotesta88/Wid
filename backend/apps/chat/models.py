@@ -104,10 +104,14 @@ class ChatSession(models.Model):
         self.expires_at = now + timedelta(hours=settings.SESSION_ROLLING_TIMEOUT_HOURS)
 
     def recompute(self) -> None:
+        from apps.radar.models import MatchingConfig
+
+        cfg = MatchingConfig.current()
         self.connection_score = connection_score(
-            self.proximity_minutes, self.text_messages_count, self.audio_messages_count
+            self.proximity_minutes, self.text_messages_count, self.audio_messages_count,
+            weights=(cfg.score_weight_ble_minute, cfg.score_weight_text, cfg.score_weight_audio),
         )
-        self.unlock_level = unlock_layer(self.connection_score, self.mutual_layer4_consent)
+        self.unlock_level = unlock_layer(self.connection_score, self.mutual_layer4_consent, thresholds=cfg.layer_thresholds())
 
 
 class EncounterHistory(models.Model):
