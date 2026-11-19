@@ -30,7 +30,7 @@ android {
     defaultConfig {
         applicationId = "com.antitinder.merchantapp"
         // Camera2 API + QR scanner requires API 21+
-        minSdk = 21
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -64,17 +64,14 @@ android {
                 "proguard-rules.pro"
             )
         }
-        create("profile") {
-            initWith(buildTypes.getByName("debug"))
-        }
     }
 
     splits {
         abi {
-            isEnable = true
+            isEnable = false
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
 

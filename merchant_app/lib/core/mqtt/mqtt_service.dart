@@ -49,7 +49,7 @@ class FlashOfferAckEvent extends MerchantMqttEvent {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class MerchantMqttService {
-  static const _host = 'localhost';
+  static const _host = String.fromEnvironment('MQTT_HOST', defaultValue: 'localhost');
   static const _port = 1883;
   static const _user = 'wid';
   static const _pass = 'mqtt_pass';
