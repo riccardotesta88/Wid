@@ -1,6 +1,6 @@
 # CLAUDE.md — wid
  
-Istruzioni per Claude Code su questo repository. Fonte funzionale: **wid — Piano di Sviluppo V16.1** (16/11/2026, Drive › "wid — V16 Piano Riepilogativo"). Lo stato dettagliato del codice è in `docs/GAP_REPORT_V16.md`.
+Istruzioni per Claude Code su questo repository. Fonte funzionale: **wid — Piano di Sviluppo V16.1** (16/11/2026, Drive › "wid — V16 Piano Riepilogativo"). Lo stato dettagliato del codice è in `docs/GAP_REPORT_V16.md`. Il porting manuale su VPS di staging (infrastruttura, hardening, HTTPS) è documentato in `docs/ops/VPS_DEPLOY_LOG.md`.
  
 ## Il prodotto in breve
  

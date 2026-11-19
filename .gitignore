@@ -14,6 +14,9 @@ key.properties
 **/.env
 *.pem
 upload-keystore.jks
+# VPS prod: cert TLS autofirmato e passwd mosquitto reale, generati sulla VPS
+backend/nginx/tls/
+backend/mosquitto/config/passwd.prod
 **/key.properties
 **/local.properties
 # Python
@@ -42,3 +45,6 @@ backend/static/downloads/*.apk
 .DS_Store
 .idea/workspace.xml
 .claude/settings.local.json
+
+# Fascicolo locale per investitori e incubatori. Non va mai in git.
+/private/
