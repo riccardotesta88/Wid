@@ -1,0 +1,59 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Amministratori{% endblock %}
+{% block content %}
+<h1>Amministratori</h1>
+<p class="muted">Account di staff del back-office: 2FA TOTP obbligatoria, ogni azione qui è registrata in AdminAuditLog.</p>
+
+{% if temp_password %}
+<div class="card" style="border-color:var(--color-warning,#FFA502);">
+  <h3>⚠️ Password temporanea — mostrata una sola volta</h3>
+  <p>Comunicala al nuovo amministratore in modo sicuro (non per email/chat in chiaro). Al primo accesso dovrà configurare la 2FA.</p>
+  <p><code style="font-size:1.1rem;">{{ temp_password }}</code></p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Nuovo amministratore</h3>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="field" style="display:flex;gap:var(--space-3);flex-wrap:wrap;">
+      <input type="text" name="phone_number" placeholder="+39..." required style="flex:1;min-width:180px;">
+      <select name="role" required style="flex:1;min-width:180px;">
+        {% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <input type="text" name="reason" placeholder="Motivazione (obbligatoria)" required style="flex:2;min-width:220px;">
+    </div>
+    <button class="btn" type="submit">Crea account</button>
+  </form>
+</div>
+
+<table>
+  <tr><th>Ruolo</th><th>Telefono</th><th>Stato</th><th>2FA</th><th>Creato</th><th>Azioni</th></tr>
+  {% for row in admins %}
+  <tr>
+    <td>{{ row.obj.get_role_display }}</td>
+    <td>{{ row.phone_masked }}</td>
+    <td><span class="dot {% if row.obj.is_active %}ok{% else %}off{% endif %}"></span> {% if row.obj.is_active %}Attivo{% else %}Disattivato{% endif %}</td>
+    <td>{% if row.obj.totp_enabled %}Configurata{% else %}Da configurare{% endif %}</td>
+    <td>{{ row.obj.created_at|date:"d/m/Y" }}</td>
+    <td>
+      <details>
+        <summary>Gestisci</summary>
+        <form method="post" style="margin-top:var(--space-2);">
+          {% csrf_token %}
+          <input type="hidden" name="staff_id" value="{{ row.obj.pk }}">
+          <select name="role">
+            {% for value, label in roles %}<option value="{{ value }}" {% if value == row.obj.role %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <input type="text" name="reason" placeholder="Motivazione" required style="width:160px;">
+          <button class="btn" type="submit" name="action" value="set_role">Cambia ruolo</button>
+          <button class="btn" type="submit" name="action" value="toggle_active">{% if row.obj.is_active %}Disattiva{% else %}Riattiva{% endif %}</button>
+          <button class="btn" type="submit" name="action" value="reset_totp">Azzera 2FA</button>
+        </form>
+      </details>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

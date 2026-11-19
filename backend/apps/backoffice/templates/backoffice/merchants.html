@@ -1,0 +1,68 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Merchant{% endblock %}
+{% block content %}
+<h1>Merchant</h1>
+
+<div class="card">
+  <h3>Nuova anagrafica (onboarding manuale)</h3>
+  <p class="muted">Per i locali onboardati telefonicamente, senza passare dall'auto-registrazione nel portale.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="field" style="display:flex;gap:var(--space-3);flex-wrap:wrap;">
+      <input type="text" name="phone_number" placeholder="Telefono titolare +39..." required style="flex:1;min-width:160px;">
+      <input type="text" name="business_name" placeholder="Nome del locale" required style="flex:1;min-width:160px;">
+      <select name="category" required style="flex:1;min-width:160px;">
+        {% for value, label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <input type="text" name="address" placeholder="Indirizzo" required style="flex:1;min-width:160px;">
+    </div>
+    <div class="field" style="display:flex;gap:var(--space-3);">
+      <input type="text" name="reason" placeholder="Motivazione (obbligatoria)" required style="flex:2;">
+    </div>
+    <button class="btn" type="submit">Crea anagrafica</button>
+  </form>
+</div>
+
+<table>
+  <tr><th>Locale</th><th>Stato</th><th>Tier</th><th>Promo 0%</th><th>Azioni</th></tr>
+  {% for m in merchants %}
+    <tr>
+      <td>{{ m.business_name }}<br><span class="muted">{{ m.address }}</span></td>
+      <td>{{ m.get_onboarding_status_display }}</td>
+      <td>{{ m.get_tier_display }}</td>
+      <td>{% if m.zero_commission_until %}fino al {{ m.zero_commission_until|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+      <td>
+        <form method="post" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="merchant_id" value="{{ m.id }}">
+          <select name="tier" style="width:90px;">
+            {% for key, cfg in tiers %}<option value="{{ key }}" {% if key == m.tier %}selected{% endif %}>{{ key }}</option>{% endfor %}
+          </select>
+          <input type="text" name="reason" placeholder="Motivazione" required style="width:160px;">
+          <button class="btn secondary" type="submit" name="action" value="approve">Approva</button>
+          <button class="btn secondary" type="submit" name="action" value="suspend">Sospendi</button>
+          <button class="btn secondary" type="submit" name="action" value="set_tier">Imposta tier</button>
+          <button class="btn secondary" type="submit" name="action" value="zero_commission_30d">Promo 0% (30gg)</button>
+        </form>
+        <details style="margin-top:6px;">
+          <summary>Anagrafica</summary>
+          <form method="post" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+            {% csrf_token %}
+            <input type="hidden" name="merchant_id" value="{{ m.id }}">
+            <input type="hidden" name="action" value="update_profile">
+            <input type="text" name="business_name" value="{{ m.business_name }}" style="width:140px;">
+            <select name="category" style="width:140px;">
+              {% for value, label in categories %}<option value="{{ value }}" {% if value == m.category %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <input type="text" name="address" value="{{ m.address }}" style="width:160px;">
+            <input type="text" name="phone" value="{{ m.phone }}" placeholder="Telefono locale" style="width:120px;">
+            <input type="text" name="reason" placeholder="Motivazione" required style="width:160px;">
+            <button class="btn secondary" type="submit">Salva anagrafica</button>
+          </form>
+        </details>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="5">Nessun merchant.</td></tr>{% endfor %}
+</table>
+{% endblock %}

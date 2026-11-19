@@ -1,0 +1,91 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Reportistica{% endblock %}
+{% block content %}
+<h1>Reportistica utilizzo</h1>
+<p class="muted">
+  Solo numeri aggregati (k-anonimato ≥ 5): nessuna riga per singolo utente, nessun genere/"cerco".
+  Periodo: ultimi {{ days }} giorni per le metriche di flusso.
+</p>
+
+<form method="get" style="margin-bottom: var(--space-4);">
+  <label>Periodo (giorni):
+    <select name="days" onchange="this.form.submit()">
+      <option value="7" {% if days == 7 %}selected{% endif %}>7</option>
+      <option value="14" {% if days == 14 %}selected{% endif %}>14</option>
+      <option value="30" {% if days == 30 %}selected{% endif %}>30</option>
+      <option value="90" {% if days == 90 %}selected{% endif %}>90</option>
+    </select>
+  </label>
+</form>
+
+<div class="status-grid">
+  <div class="card">
+    <h3>Tasso di match</h3>
+    {% if report.match_rate_percent != None %}
+      <p style="font-size:2rem;margin:0;">{{ report.match_rate_percent }}%</p>
+      <p class="muted">bolle mostrate → match, nel periodo</p>
+    {% else %}
+      <p class="muted">Dato sotto soglia k-anonimato (&lt;5 eventi nel periodo).</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Radar per esito ({{ days }} gg)</h3>
+    <table>
+      {% for k, v in report.radar_by_status.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+      {% if not report.radar_by_status %}<tr><td class="muted">Nessun dato sopra soglia.</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Radar per intento ({{ days }} gg)</h3>
+    <table>
+      {% for k, v in report.radar_by_intent.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+      {% if not report.radar_by_intent %}<tr><td class="muted">Nessun dato sopra soglia.</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Profili per intento (totale)</h3>
+    <table>
+      {% for k, v in report.profiles_by_intent.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Profili per modalità radar (totale)</h3>
+    <table>
+      {% for k, v in report.profiles_by_radar_mode.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Chat per layer di sblocco (totale)</h3>
+    <table>
+      {% for k, v in report.chat_by_layer.items %}<tr><td>L{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Merchant attivi per tier</h3>
+    <table>
+      {% for k, v in report.merchants_by_tier.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Coupon per esito ({{ days }} gg)</h3>
+    <table>
+      {% for k, v in report.coupons_by_status.items %}<tr><td>{{ k }}</td><td><code>{{ v }}</code></td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Tag più usati</h3>
+    <div>
+      {% for t in report.top_tags %}<span class="tag-chip">{{ t.emoji }} {{ t.name }} · {{ t.count }}</span>{% endfor %}
+      {% if not report.top_tags %}<p class="muted">Nessun tag sopra soglia.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

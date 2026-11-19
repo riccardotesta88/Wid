@@ -1,0 +1,19 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid merchant — accesso{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-merchant.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto;">
+  <h2>Accedi al portale merchant</h2>
+  <p>Inserisci il numero di telefono del locale. Riceverai un codice via SMS.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="phone_number">Numero di telefono</label>
+      <input type="tel" name="phone_number" id="phone_number" placeholder="+39..." required autofocus>
+    </div>
+    <button class="btn" type="submit">Invia codice</button>
+  </form>
+  <p style="margin-top:16px;">Non hai un account? <a href="{% url 'merchant_portal:register' %}">Registra il tuo locale</a></p>
+</div>
+{% endblock %}

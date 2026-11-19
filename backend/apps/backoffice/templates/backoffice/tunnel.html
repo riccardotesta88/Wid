@@ -1,0 +1,62 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Tunnel{% endblock %}
+{% block content %}
+<h1>Tunnel</h1>
+<p class="muted">Espone temporaneamente questo server locale a internet (Cloudflare quick tunnel), per testare le app mobile contro il database reale. Non è una soluzione di produzione.</p>
+
+<div class="card">
+  <h3>Connessione da rete locale (stesso Wi-Fi)</h3>
+  <p class="muted">Per un telefono/tablet sulla stessa rete del server, senza passare dal tunnel: usa uno di questi IP come <code>API_BASE_URL</code> nella build dell'app.</p>
+  {% if network.lan_ips %}
+    <ul>
+      {% for ip in network.lan_ips %}
+        <li><code>http://{{ ip }}:{{ network.port }}/api/v1</code></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="badge red">Nessun IP di rete locale rilevato su questo host.</p>
+  {% endif %}
+  <p class="muted" style="margin-top:var(--space-3);">Host consentiti attuali (<code>ALLOWED_HOSTS</code>): <code>{{ network.allowed_hosts|join:", " }}</code></p>
+  <p class="muted">Origini CSRF attendibili (<code>CSRF_TRUSTED_ORIGINS</code>): <code>{{ network.csrf_trusted_origins|join:", " }}</code></p>
+  <p class="badge" style="margin-top:var(--space-2);">Sola lettura: sono impostazioni di sicurezza, si modificano da <code>.env</code> e richiedono il riavvio del server.</p>
+</div>
+
+<div class="card">
+  <div class="status-item" style="font-size:15px;margin-bottom:var(--space-3);">
+    <span class="dot {% if tunnel.running %}ok{% else %}off{% endif %}"></span>
+    {% if tunnel.running %}Attivo{% else %}Spento{% endif %}
+    {% if tunnel.pid %} · PID {{ tunnel.pid }}{% endif %}
+  </div>
+
+  {% if not tunnel.cloudflared_available %}
+    <p class="badge red">cloudflared non è installato su questo host.</p>
+  {% elif tunnel.running and tunnel.url %}
+    <p>URL pubblico: <a href="{{ tunnel.url }}" target="_blank" rel="noopener">{{ tunnel.url }}</a></p>
+    <p class="muted">API per le app: <code>{{ tunnel.url }}/api/v1</code></p>
+  {% elif tunnel.running %}
+    <p class="muted">Tunnel avviato, in attesa dell'URL pubblico (ricarica tra pochi secondi)…</p>
+  {% endif %}
+
+  <form method="post" style="margin-top:var(--space-4);">
+    {% csrf_token %}
+    <div class="field">
+      <label>Motivazione</label>
+      <input type="text" name="reason" placeholder="Es. test app mobile su rete esterna" required>
+    </div>
+    {% if tunnel.running %}
+      <button class="btn danger" type="submit" name="action" value="stop">Ferma tunnel</button>
+    {% else %}
+      <button class="btn" type="submit" name="action" value="start" {% if not tunnel.cloudflared_available %}disabled{% endif %}>Avvia tunnel</button>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <h3>Prima di avviarlo</h3>
+  <p class="muted">
+    Il server gira con <code>DEBUG=True</code>: eventuali errori mostrano lo stack trace a chiunque abbia il link.
+    Il tunnel copre solo l'HTTP/HTTPS (API REST) — MQTT non passa da questo canale.
+    Ferma il tunnel appena finito il test.
+  </p>
+</div>
+{% endblock %}

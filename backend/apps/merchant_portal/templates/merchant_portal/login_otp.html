@@ -1,0 +1,18 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid merchant — verifica{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-merchant.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto;">
+  <h2>Verifica il codice</h2>
+  <p>Abbiamo inviato un codice a ***{{ phone|slice:"-3:" }}.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="code">Codice a 6 cifre</label>
+      <input type="text" inputmode="numeric" maxlength="6" name="code" id="code" required autofocus>
+    </div>
+    <button class="btn" type="submit">Conferma</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "merchant_portal/base.html" %}
+{% block title %}Collaboratori — {{ merchant.business_name }}{% endblock %}
+{% block content %}
+<h1>Collaboratori</h1>
+<div class="card" style="max-width:420px;">
+  <h3>Aggiungi cassiere</h3>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="invite">
+    <div class="field"><label for="phone_number">Numero di telefono</label>
+      <input type="tel" name="phone_number" id="phone_number" required></div>
+    <button class="btn" type="submit">Aggiungi</button>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Ruolo</th><th>Dal</th><th></th></tr>
+    {% for c in collaborators %}
+      <tr>
+        <td>{{ c.get_role_display }}</td><td>{{ c.created_at }}</td>
+        <td>
+          {% if c.role == "cashier" %}
+          <form method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="staff_id" value="{{ c.id }}">
+            <button class="btn danger" type="submit">Rimuovi</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

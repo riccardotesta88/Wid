@@ -1,0 +1,19 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-merchant.css' %}">{% endblock %}
+{% block nav %}
+<nav class="wid-nav">
+  <h3 style="color: var(--brand-accent);">wid merchant</h3>
+  {% if merchant %}
+    <p style="font-size:13px;opacity:.7;">{{ merchant.business_name }} · {{ merchant.get_tier_display }}</p>
+    <a href="{% url 'merchant_portal:dashboard' %}">Cruscotto</a>
+    <a href="{% url 'merchant_portal:flash_offers' %}">Offerte lampo</a>
+    <a href="{% url 'merchant_portal:coupon_validate' %}">Valida coupon</a>
+    {% if staff.is_owner %}
+      <a href="{% url 'merchant_portal:wallet' %}">Wallet</a>
+      <a href="{% url 'merchant_portal:staff' %}">Collaboratori</a>
+    {% endif %}
+    <a href="{% url 'merchant_portal:logout' %}">Esci</a>
+  {% endif %}
+</nav>
+{% endblock %}

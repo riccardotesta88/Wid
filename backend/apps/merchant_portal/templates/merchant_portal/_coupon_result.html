@@ -1,0 +1,17 @@
+{% if result %}
+  {% if result.result == "green" %}
+    <div class="card" style="border:1px solid var(--success);">
+      <span class="badge green">Valido</span>
+      <p>Commissione addebitata: €{{ result.commission_charged }} · Nuovo saldo wallet: €{{ result.new_wallet_balance }}</p>
+      {% if result.wallet_low_balance %}<p class="badge orange">Saldo wallet sotto €15.</p>{% endif %}
+    </div>
+  {% elif result.result == "orange" %}
+    <div class="card" style="border:1px solid var(--warning);">
+      <span class="badge orange">Già utilizzato</span><p>{{ result.reason }}</p>
+    </div>
+  {% else %}
+    <div class="card" style="border:1px solid var(--error);">
+      <span class="badge red">Non valido</span><p>{{ result.reason }}</p>
+    </div>
+  {% endif %}
+{% endif %}

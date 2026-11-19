@@ -1,0 +1,72 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Utenti{% endblock %}
+{% block content %}
+<h1>Utenti app</h1>
+<p style="opacity:.7;">Il telefono è sempre mascherato. Genere e preferenze dating non sono mai visibili qui.
+  Per le segnalazioni aperte vedi <a href="{% url 'backoffice:moderation' %}">Moderazione</a>.</p>
+
+<div class="card">
+  <h3>Registrazione manuale — cliente</h3>
+  <form method="post" style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_client">
+    <input type="text" name="phone_number" placeholder="Telefono +39..." required style="flex:1;min-width:160px;">
+    <input type="text" name="reason" placeholder="Motivazione (obbligatoria)" required style="flex:1;min-width:160px;">
+    <button class="btn" type="submit">Crea utente cliente</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Registrazione manuale — merchant</h3>
+  <p class="muted">Crea sia l'utente app sia l'anagrafica del locale (in attesa di approvazione).</p>
+  <form method="post" style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_merchant">
+    <input type="text" name="phone_number" placeholder="Telefono titolare +39..." required style="flex:1;min-width:160px;">
+    <input type="text" name="business_name" placeholder="Nome del locale" required style="flex:1;min-width:160px;">
+    <select name="category" required style="flex:1;min-width:160px;">
+      {% for value, label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    <input type="text" name="address" placeholder="Indirizzo" required style="flex:1;min-width:160px;">
+    <input type="text" name="reason" placeholder="Motivazione (obbligatoria)" required style="flex:1;min-width:160px;">
+    <button class="btn" type="submit">Crea utente merchant</button>
+  </form>
+</div>
+
+<form method="get" style="margin-bottom:var(--space-3);">
+  <input type="text" name="q" value="{{ query }}" placeholder="Nickname, telefono o ID utente...">
+  <button class="btn secondary" type="submit">Cerca</button>
+</form>
+
+<table>
+  <tr><th>Nickname</th><th>ID</th><th>Telefono</th><th>Accesso</th><th>Reputazione</th><th>Stato</th><th>Attivo</th><th>Azioni</th></tr>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.profile.nickname }}</td>
+      <td>{{ row.uid }}</td>
+      <td>{{ row.phone_masked }}</td>
+      <td>{{ row.providers|join:", " }}</td>
+      <td>{{ row.profile.reputation_score }}</td>
+      <td>{{ row.profile.get_ban_status_display }}</td>
+      <td>{% if row.is_active %}Sì{% else %}No{% endif %}</td>
+      <td>
+        <form method="post" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="profile_id" value="{{ row.profile.id }}">
+          <select name="new_status">
+            {% for value, label in ban_statuses %}
+              <option value="{{ value }}" {% if value == row.profile.ban_status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="reason" placeholder="Motivazione" required style="width:160px;">
+          <button class="btn secondary" type="submit" name="action" value="set_ban_status">Applica stato</button>
+          <button class="btn secondary" type="submit" name="action" value="toggle_active">
+            {% if row.is_active %}Disattiva accesso{% else %}Riattiva accesso{% endif %}
+          </button>
+          <button class="btn secondary" type="submit" name="action" value="reset_access">Reset accesso (OTP/social)</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="8">Nessun utente trovato.</td></tr>{% endfor %}
+</table>
+{% endblock %}

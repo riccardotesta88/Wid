@@ -1,0 +1,19 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid merchant — registrazione{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-merchant.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto;">
+  <h2>Registra il tuo locale</h2>
+  <p>Inserisci il numero di telefono del titolare. Riceverai un codice via SMS per verificarlo.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="phone_number">Numero di telefono</label>
+      <input type="tel" name="phone_number" id="phone_number" placeholder="+39..." required autofocus>
+    </div>
+    <button class="btn" type="submit">Invia codice</button>
+  </form>
+  <p style="margin-top:16px;">Hai già un account? <a href="{% url 'merchant_portal:login' %}">Accedi</a></p>
+</div>
+{% endblock %}

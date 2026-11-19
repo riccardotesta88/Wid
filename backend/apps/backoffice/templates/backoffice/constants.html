@@ -1,0 +1,12 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Costanti bloccate{% endblock %}
+{% block content %}
+<h1>Costanti di dominio (ADR-0001)</h1>
+<p style="opacity:.7;">Sola lettura: si cambiano solo con una nuova ADR in docs/adr/. I parametri dell'algoritmo di matching (soglia affinità, tag, score, layer) sono ora in <a href="{% url 'backoffice:matching_config' %}">Algoritmo matching</a> (ADR-0010).</p>
+<table>
+  <tr><th>Costante</th><th>Valore</th></tr>
+  {% for key, value in constants %}
+    <tr><td>{{ key }}</td><td><code>{{ value }}</code></td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

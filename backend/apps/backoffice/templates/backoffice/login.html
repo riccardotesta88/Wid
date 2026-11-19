@@ -1,0 +1,15 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid back-office — accesso{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-backoffice.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto;">
+  <h2>Accesso staff</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label for="phone_number">Telefono</label><input type="tel" name="phone_number" id="phone_number" required autofocus></div>
+    <div class="field"><label for="password">Password</label><input type="password" name="password" id="password" required></div>
+    <button class="btn" type="submit">Accedi</button>
+  </form>
+</div>
+{% endblock %}

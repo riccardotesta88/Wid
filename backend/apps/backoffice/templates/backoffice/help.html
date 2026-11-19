@@ -1,0 +1,51 @@
+{% extends "backoffice/base.html" %}
+{% load static %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<h1>Come funziona wid</h1>
+<p class="muted">Riepilogo del funzionamento del prodotto (Piano di Sviluppo V16.1), per onboarding di staff, merchant e stakeholder.</p>
+
+<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;">
+  <div>
+    <h3 style="margin:0 0 6px;">🎤 Presentazione ad alto impatto</h3>
+    <p class="muted" style="margin:0;">Deck visivo e animato, pronta da proiettare o condividere. Si apre nel browser; da lì si può salvare come PDF.</p>
+  </div>
+  <div style="display:flex;gap:var(--space-2);">
+    <a class="btn" href="{% static 'presentations/wid-pitch.html' %}" target="_blank" rel="noopener">Apri la presentazione</a>
+    <a class="btn" href="{% static 'presentations/wid-pitch.html' %}" download="wid-presentazione.html">Scarica il file</a>
+  </div>
+</div>
+
+<div class="status-grid">
+  <div class="card">
+    <h3>📡 Il radar</h3>
+    <p>GPS e Bluetooth Low Energy rilevano chi è fisicamente vicino e compatibile. Il BLE arriva a 30 m (15 m se la reputazione è tra 50 e 79), il GPS fa da "sveglia" a circa 100 m. Gli UUID di rilevamento ruotano ogni 15 minuti e non toccano mai PostgreSQL: vivono solo su Redis, con TTL, e si cancellano appena il radar si spegne.</p>
+  </div>
+  <div class="card">
+    <h3>🫧 Affinità e match</h3>
+    <p>Ogni profilo ha da 3 a 8 tag di interesse. Il match scatta solo se l'indice di Jaccard puro tra i tag di due persone supera una soglia (0,60 di default, ora regolabile in <a href="{% url 'backoffice:matching_config' %}">Algoritmo matching</a>). Prima dell'affinità si controllano sempre: blocchi, stato dell'altro utente, stesso intento, preferenze dating, raggio ridotto per reputazione.</p>
+  </div>
+  <div class="card">
+    <h3>💬 Chat e sblocco progressivo</h3>
+    <p>La chat nasce "alla cieca": solo nickname. Un punteggio cresce con il tempo passato vicini e con messaggi/audio scambiati (mai salvati in chiaro sul server). Al salire del punteggio si sbloccano bio e foto sfocata, poi l'età, e infine — solo con consenso reciproco entro 24h — la foto nitida.</p>
+  </div>
+  <div class="card">
+    <h3>🏪 Il loop merchant (B2B)</h3>
+    <p>Dopo un match, l'app propone l'offerta di un locale partner nelle vicinanze. Il merchant paga una commissione (Bronze 18% · Silver 15% · Gold 12%) solo quando l'offerta viene riscattata con QR firmato alla cassa, prelevata da un wallet prepagato. Nessun costo fisso, nessun rischio per il locale.</p>
+  </div>
+  <div class="card">
+    <h3>🛡️ Reputazione e moderazione</h3>
+    <p>Si parte da 100 punti. Segnalazioni, blocchi e rate limit la fanno scendere; una settimana pulita la fa risalire. Sotto 80 il profilo è monitorato, sotto 50 sospeso, sotto 20 in revisione manuale. Nessuna sospensione si toglie automaticamente: serve sempre una persona del back-office, con motivazione tracciata.</p>
+  </div>
+  <div class="card">
+    <h3>🇪🇺 Privacy e GDPR</h3>
+    <p>Genere e preferenze di ricerca sono facoltativi, visibili solo con consenso esplicito e mai mostrati ad altri utenti o nelle liste admin. Le statistiche per i merchant e per lo staff sono sempre aggregate, con k-anonimato ≥ 5 (vedi <a href="{% url 'backoffice:usage_reports' %}">Reportistica</a>). La cancellazione account rimuove anche foto e chiavi Redis.</p>
+  </div>
+  <div class="card">
+    <h3>🚀 Lancio</h3>
+    <p>Città pilota: Alba, Asti e Cuneo. Debutto pubblico alla Douja d'Or di Asti, settembre 2027. Percorso finanziario C: MVP ridotto, budget di circa €81k.</p>
+  </div>
+</div>
+
+<p class="muted" style="margin-top:var(--space-4);">Fonte completa: Piano di Sviluppo V16.1 e <code>docs/GAP_REPORT_V16.md</code> nel repository.</p>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}wid merchant — il tuo locale{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-merchant.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:60px auto;">
+  <h2>Parlaci del tuo locale</h2>
+  <p>Ultimo passo: queste informazioni verranno riviste dallo staff wid prima dell'attivazione.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="business_name">Nome del locale</label>
+      <input type="text" name="business_name" id="business_name" required autofocus>
+    </div>
+    <div class="field">
+      <label for="category">Categoria</label>
+      <select name="category" id="category" required>
+        {% for value, label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="address">Indirizzo</label>
+      <input type="text" name="address" id="address" placeholder="Via, città" required>
+    </div>
+    <div class="field">
+      <label for="description">Descrizione (opzionale)</label>
+      <textarea name="description" id="description" maxlength="500" rows="3"></textarea>
+    </div>
+    <button class="btn" type="submit">Invia per approvazione</button>
+  </form>
+</div>
+{% endblock %}

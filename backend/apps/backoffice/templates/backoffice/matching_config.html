@@ -1,0 +1,63 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Algoritmo matching{% endblock %}
+{% block content %}
+<h1>Algoritmo matching</h1>
+<p class="muted">
+  Parametri runtime dell'algoritmo di affinità e sblocco (ADR-0010 — supera parzialmente ADR-0003/0004 per il pilota).
+  Ogni modifica è tracciata, con motivazione obbligatoria, in AdminAuditLog. Le altre costanti bloccate restano in
+  <a href="{% url 'backoffice:constants' %}">Costanti bloccate</a>.
+</p>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="card">
+    <h3>Affinità (Jaccard)</h3>
+    <div class="field">
+      <label>Soglia Jaccard puro (0–1)</label>
+      <input type="number" step="0.01" min="0.01" max="1" name="affinity_threshold" value="{{ cfg.affinity_threshold }}" required>
+    </div>
+    <div class="field" style="display:flex;gap:var(--space-3);">
+      <div style="flex:1;">
+        <label>Tag minimi per utente</label>
+        <input type="number" min="1" name="tags_min_per_user" value="{{ cfg.tags_min_per_user }}" required>
+      </div>
+      <div style="flex:1;">
+        <label>Tag massimi per utente</label>
+        <input type="number" min="1" max="20" name="tags_max_per_user" value="{{ cfg.tags_max_per_user }}" required>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Score della connessione</h3>
+    <p class="muted">score = min_BLE × peso1 + messaggi_testo_validi × peso2 + audio_validi × peso3</p>
+    <div class="field" style="display:flex;gap:var(--space-3);">
+      <div style="flex:1;"><label>Peso min. BLE</label><input type="number" min="0" name="score_weight_ble_minute" value="{{ cfg.score_weight_ble_minute }}" required></div>
+      <div style="flex:1;"><label>Peso testo</label><input type="number" min="0" name="score_weight_text" value="{{ cfg.score_weight_text }}" required></div>
+      <div style="flex:1;"><label>Peso audio</label><input type="number" min="0" name="score_weight_audio" value="{{ cfg.score_weight_audio }}" required></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Soglie di sblocco (layer)</h3>
+    <p class="muted">L1 nickname · L2 bio/foto sfocata · L3 età · L4 foto nitida (serve anche consenso reciproco entro 24h)</p>
+    <div class="field" style="display:flex;gap:var(--space-3);">
+      <div style="flex:1;"><label>L1 ≥</label><input type="number" min="0" name="layer1_threshold" value="{{ cfg.layer1_threshold }}" required></div>
+      <div style="flex:1;"><label>L2 ≥</label><input type="number" min="0" name="layer2_threshold" value="{{ cfg.layer2_threshold }}" required></div>
+      <div style="flex:1;"><label>L3 ≥</label><input type="number" min="0" name="layer3_threshold" value="{{ cfg.layer3_threshold }}" required></div>
+      <div style="flex:1;"><label>L4 ≥</label><input type="number" min="0" name="layer4_threshold" value="{{ cfg.layer4_threshold }}" required></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label>Motivazione (obbligatoria)</label>
+      <input type="text" name="reason" placeholder="Es. calibrazione soglia durante il pilota di Asti" required>
+    </div>
+    <button class="btn" type="submit">Salva parametri</button>
+    <span class="muted" style="margin-left:var(--space-3);">
+      Ultimo aggiornamento: {{ cfg.updated_at|date:"d/m/Y H:i" }}{% if cfg.updated_by %} — {{ cfg.updated_by.phone_number|slice:":4" }}…{% endif %}
+    </span>
+  </div>
+</form>
+{% endblock %}

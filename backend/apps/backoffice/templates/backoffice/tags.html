@@ -1,0 +1,41 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Gestione tag{% endblock %}
+{% block content %}
+<h1>Gestione tag</h1>
+<p class="muted">Albero TagMacro › TagCategory › Tag. La lista è ancora una bozza (D9): qui si aggiungono nuovi tag e si disattivano quelli da ritirare, senza mai cancellarli (sono referenziati dai profili).</p>
+
+{% for macro in macros %}
+  <div class="card">
+    <h3><span class="tag-swatch" style="background:{{ macro.color_hex }};"></span> {{ macro.name }}</h3>
+    {% for cat in macro.categories.all %}
+      <div class="tag-category">
+        <h4>{{ cat.name }}</h4>
+        <div class="tag-chip-row">
+          {% for tag in cat.tags.all %}
+            <form method="post" class="tag-chip-form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_tag">
+              <input type="hidden" name="tag_id" value="{{ tag.id }}">
+              <input type="hidden" name="reason" value="Toggle da pannello gestione tag">
+              <button type="submit" class="tag-chip {% if not tag.is_active %}inactive{% endif %}" title="{% if tag.is_active %}Disattiva{% else %}Riattiva{% endif %}">
+                {{ tag.emoji }} {{ tag.name }}
+              </button>
+            </form>
+          {% empty %}<span class="muted" style="font-size:13px;">Nessun tag in questa categoria.</span>{% endfor %}
+        </div>
+        <form method="post" class="tag-add-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_tag">
+          <input type="hidden" name="category_id" value="{{ cat.id }}">
+          <input type="text" name="name" placeholder="Nuovo tag…" required>
+          <input type="text" name="emoji" placeholder="emoji" style="width:60px;">
+          <input type="text" name="reason" placeholder="Motivazione" required style="width:160px;">
+          <button class="btn secondary" type="submit">+ Aggiungi</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+{% empty %}
+  <p>Nessuna macro-categoria configurata.</p>
+{% endfor %}
+{% endblock %}

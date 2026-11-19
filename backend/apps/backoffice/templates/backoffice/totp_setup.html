@@ -1,0 +1,17 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}Attiva 2FA{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-backoffice.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:60px auto;text-align:center;">
+  <h2>Attiva l'autenticazione a due fattori</h2>
+  <p>Obbligatoria per ogni account di back-office. Inquadra il codice con Google Authenticator o simili.</p>
+  <img src="data:image/png;base64,{{ qr_base64 }}" alt="QR TOTP" style="max-width:220px;">
+  <p style="font-size:12px;opacity:.6;word-break:break-all;">{{ uri }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label for="code">Codice dall'app</label><input type="text" inputmode="numeric" maxlength="6" name="code" id="code" required></div>
+    <button class="btn" type="submit">Conferma</button>
+  </form>
+</div>
+{% endblock %}

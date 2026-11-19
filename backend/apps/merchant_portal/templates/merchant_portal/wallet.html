@@ -1,0 +1,27 @@
+{% extends "merchant_portal/base.html" %}
+{% block title %}Wallet — {{ merchant.business_name }}{% endblock %}
+{% block content %}
+<h1>Wallet</h1>
+<div class="card">
+  {% if wallet %}
+    <p style="font-size:32px;font-family:var(--font-heading);font-weight:800;">€{{ wallet.balance }}</p>
+    <p>Minimo tier {{ merchant.tier }}: €{{ merchant.tier_config.wallet_min }} · Depositato: €{{ wallet.total_deposited }} · Commissioni pagate: €{{ wallet.total_commissions_paid }}</p>
+    {% if wallet.is_low_balance %}<p class="badge orange">Saldo sotto €15: ricarica per non sospendere i coupon.</p>{% endif %}
+    {% if not wallet.is_active %}<p class="badge red">Locale nascosto dal radar: saldo a zero.</p>{% endif %}
+  {% else %}
+    <p>Wallet non ancora configurato. Contatta il supporto wid per l'onboarding.</p>
+  {% endif %}
+  <p style="opacity:.7;font-size:13px;">La ricarica via Stripe Connect sarà disponibile a breve (M12b). Per ora la ricarica è gestita manualmente dal back-office wid.</p>
+</div>
+
+<div class="card">
+  <h3>Movimenti</h3>
+  <table>
+    <tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Saldo dopo</th><th>Note</th></tr>
+    {% for t in transactions %}
+      <tr><td>{{ t.created_at }}</td><td>{{ t.get_transaction_type_display }}</td><td>€{{ t.amount }}</td>
+          <td>€{{ t.balance_after }}</td><td>{{ t.notes }}</td></tr>
+    {% empty %}<tr><td colspan="5">Nessun movimento.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Moderazione{% endblock %}
+{% block content %}
+<h1>Moderazione</h1>
+<p style="opacity:.7;">Il telefono è sempre mascherato. Genere e preferenze dating non sono mai visibili qui.
+  Sospensioni e revisioni non si tolgono mai in automatico: ogni cambio richiede una motivazione.</p>
+
+<div class="card">
+  <h3>Segnalazioni aperte</h3>
+  <table>
+    <tr><th>Segnalato</th><th>Categoria</th><th>Contesto</th><th>Quando</th></tr>
+    {% for r in open_reports %}
+      <tr><td>{{ r.reported_id|stringformat:"s"|slice:":8" }}</td><td>{{ r.get_category_display }}</td>
+          <td>{{ r.get_context_display }}</td><td>{{ r.created_at }}</td></tr>
+    {% empty %}<tr><td colspan="4">Nessuna segnalazione aperta.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Profili con stato non "nessuno"</h3>
+  <table>
+    <tr><th>Nickname</th><th>Telefono</th><th>Reputazione</th><th>Stato</th><th>Azione</th></tr>
+    {% for row in flagged_profiles %}
+      <tr>
+        <td>{{ row.profile.nickname }}</td>
+        <td>{{ row.phone_masked }}</td>
+        <td>{{ row.profile.reputation_score }}</td>
+        <td>{{ row.profile.get_ban_status_display }}</td>
+        <td>
+          <form method="post" style="display:flex;gap:4px;align-items:center;">
+            {% csrf_token %}
+            <input type="hidden" name="profile_id" value="{{ row.profile.id }}">
+            <select name="new_status">
+              {% for value, label in ban_statuses %}
+                <option value="{{ value }}" {% if value == row.profile.ban_status %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="reason" placeholder="Motivazione (obbligatoria)" required style="width:180px;">
+            <button class="btn secondary" type="submit">Applica</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="5">Nessun profilo segnalato.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

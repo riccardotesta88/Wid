@@ -1,0 +1,30 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-backoffice.css' %}">{% endblock %}
+{% block nav %}
+<nav class="wid-nav">
+  <div class="wid-nav-brand">
+    <span class="wid-nav-dot"></span> wid <span class="wid-nav-sub">back-office</span>
+  </div>
+  {% if staff %}
+    <p class="wid-nav-role">{{ staff.get_role_display }}</p>
+    <div class="wid-nav-links">
+      <a href="{% url 'backoffice:dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}class="active"{% endif %}>📊 Cruscotto</a>
+      <a href="{% url 'backoffice:users' %}" {% if request.resolver_match.url_name == "users" %}class="active"{% endif %}>👥 Utenti</a>
+      <a href="{% url 'backoffice:moderation' %}" {% if request.resolver_match.url_name == "moderation" %}class="active"{% endif %}>🛡️ Moderazione</a>
+      <a href="{% url 'backoffice:merchants' %}" {% if request.resolver_match.url_name == "merchants" %}class="active"{% endif %}>🏪 Merchant</a>
+      <a href="{% url 'backoffice:refunds' %}" {% if request.resolver_match.url_name == "refunds" %}class="active"{% endif %}>💶 Rimborsi</a>
+      <a href="{% url 'backoffice:gdpr' %}" {% if request.resolver_match.url_name == "gdpr" %}class="active"{% endif %}>🔐 Richieste GDPR</a>
+      <a href="{% url 'backoffice:tags' %}" {% if request.resolver_match.url_name == "tags" %}class="active"{% endif %}>🏷️ Tag</a>
+      <a href="{% url 'backoffice:matching_config' %}" {% if request.resolver_match.url_name == "matching_config" %}class="active"{% endif %}>🎯 Algoritmo matching</a>
+      <a href="{% url 'backoffice:usage_reports' %}" {% if request.resolver_match.url_name == "usage_reports" %}class="active"{% endif %}>📈 Reportistica</a>
+      <a href="{% url 'backoffice:help' %}" {% if request.resolver_match.url_name == "help" %}class="active"{% endif %}>❓ Help</a>
+      <a href="{% url 'backoffice:components' %}" {% if request.resolver_match.url_name == "components" %}class="active"{% endif %}>⚙️ Componenti</a>
+      <a href="{% url 'backoffice:tunnel' %}" {% if request.resolver_match.url_name == "tunnel" %}class="active"{% endif %}>🌐 Tunnel</a>
+      <a href="{% url 'backoffice:constants' %}" {% if request.resolver_match.url_name == "constants" %}class="active"{% endif %}>📐 Costanti bloccate</a>
+      <a href="{% url 'backoffice:admins' %}" {% if request.resolver_match.url_name == "admins" %}class="active"{% endif %}>👤 Amministratori</a>
+    </div>
+    <a class="wid-nav-logout" href="{% url 'backoffice:logout' %}">↩ Esci</a>
+  {% endif %}
+</nav>
+{% endblock %}

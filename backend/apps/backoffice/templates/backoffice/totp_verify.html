@@ -1,0 +1,14 @@
+{% extends "webapp/base.html" %}
+{% load static %}
+{% block title %}Verifica 2FA{% endblock %}
+{% block theme_link %}<link rel="stylesheet" href="{% static 'css/theme-backoffice.css' %}">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto;">
+  <h2>Codice 2FA</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label for="code">Codice dall'app</label><input type="text" inputmode="numeric" maxlength="6" name="code" id="code" required autofocus></div>
+    <button class="btn" type="submit">Conferma</button>
+  </form>
+</div>
+{% endblock %}

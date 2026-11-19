@@ -1,0 +1,33 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Cruscotto back-office{% endblock %}
+{% block content %}
+<h1>Cruscotto</h1>
+<div class="card">
+  <h3>KPI aggregati (k-anonimato ≥ 5)</h3>
+  <table>
+    <tr><th>Utenti totali</th><td>{{ kpis.total_users|default:"< 5" }}</td></tr>
+    <tr><th>Radar attivi</th><td>{{ kpis.active_radar|default:"< 5" }}</td></tr>
+    <tr><th>Account sospesi/monitorati</th><td>{{ kpis.suspended_accounts|default:"< 5" }}</td></tr>
+    <tr><th>Merchant attivi</th><td>{{ kpis.merchants_active|default:"< 5" }}</td></tr>
+    <tr><th>Coupon riscattati</th><td>{{ kpis.coupons_redeemed|default:"< 5" }}</td></tr>
+    <tr><th>Sessioni chat attive</th><td>{{ kpis.open_chat_sessions|default:"< 5" }}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Code in attesa</h3>
+  <p>Segnalazioni aperte: <strong>{{ open_reports }}</strong> · Merchant da approvare: <strong>{{ merchants_pending }}</strong>
+     · Richieste GDPR scadute: <strong>{{ gdpr_overdue }}</strong></p>
+</div>
+
+<div class="card">
+  <h3>Ultime azioni registrate</h3>
+  <table>
+    <tr><th>Quando</th><th>Azione</th><th>Target</th><th>Operatore</th></tr>
+    {% for a in recent_actions %}
+      <tr><td>{{ a.created_at }}</td><td>{{ a.action }}</td><td>{{ a.target_type }}:{{ a.target_id|stringformat:"s"|slice:":8" }}</td>
+          <td>{{ a.actor_id|stringformat:"s"|slice:":8" }}</td></tr>
+    {% empty %}<tr><td colspan="4">Nessuna azione registrata.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "backoffice/base.html" %}
+{% block title %}Componenti{% endblock %}
+{% block content %}
+<h1>Componenti</h1>
+<p class="muted">Stato live e configurazione di sola lettura di ogni sottosistema. I segreti restano nelle variabili d'ambiente.</p>
+
+<div class="card">
+  <h3>Infrastruttura</h3>
+  <div class="status-grid">
+    <div class="status-item"><span class="dot {% if status.infra.redis %}ok{% else %}bad{% endif %}"></span> Redis</div>
+    <div class="status-item"><span class="dot {% if status.infra.mqtt_enabled %}ok{% else %}off{% endif %}"></span> MQTT ({{ status.infra.mqtt_host }})</div>
+    <div class="status-item"><span class="dot {% if status.infra.mongo_enabled %}ok{% else %}off{% endif %}"></span> MongoDB {% if not status.infra.mongo_enabled %}(sotto soglia 500k eventi/gg){% endif %}</div>
+    <div class="status-item">
+      <span class="dot {% if status.infra.celery_beat %}ok{% else %}bad{% endif %}"></span>
+      Celery Beat
+      {% if status.infra.celery_beat %}({{ status.infra.celery_beat.enabled }}/{{ status.infra.celery_beat.total }} task attivi){% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Utenti</h3>
+  <p>Totale: <strong>{{ status.users.total }}</strong> · Radar attivi: <strong>{{ status.users.radar_active }}</strong></p>
+  <table>
+    <tr><th>Stato</th><th>Conteggio</th></tr>
+    {% for key, n in status.users.by_ban_status.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Radar</h3>
+  <p>Sessioni totali: <strong>{{ status.radar.total_sessions }}</strong></p>
+  <table>
+    <tr><th>Stato</th><th>Conteggio</th></tr>
+    {% for key, n in status.radar.by_status.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Chat</h3>
+  <table>
+    <tr><th>Stato</th><th>Conteggio</th></tr>
+    {% for key, n in status.chat.by_status.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Merchant</h3>
+  <table>
+    <tr><th>Tier</th><th>Conteggio</th></tr>
+    {% for key, n in status.merchant.by_tier.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+  <table style="margin-top:12px;">
+    <tr><th>Onboarding</th><th>Conteggio</th></tr>
+    {% for key, n in status.merchant.by_onboarding_status.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Wallet</h3>
+  <p>Saldo totale: <strong>€{{ status.wallet.total_balance|default:"0.00" }}</strong>
+     · Sotto soglia: <strong>{{ status.wallet.low_balance_count }}</strong>
+     · A zero: <strong>{{ status.wallet.zero_balance_count }}</strong></p>
+</div>
+
+<div class="card">
+  <h3>Notifiche</h3>
+  <table>
+    <tr><th>Piattaforma</th><th>Token attivi</th></tr>
+    {% for key, n in status.notifications.by_platform.items %}<tr><td>{{ key }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}
