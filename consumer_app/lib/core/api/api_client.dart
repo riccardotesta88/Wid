@@ -2,7 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../storage/secure_storage.dart';
 
-const String _baseUrl = 'http://localhost:8000/api/v1';
+const String _baseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:8000/api/v1',
+);
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 
@@ -31,6 +34,13 @@ class ApiClient {
   Future<Map<String, dynamic>> verifyOTP(String phone, String code) async {
     final res = await _dio.post('/users/auth/otp/verify/',
         data: {'phone_number': phone, 'otp_code': code});
+    return res.data;
+  }
+
+  /// provider: 'google' | 'apple' | 'facebook' (ADR-0011).
+  Future<Map<String, dynamic>> socialLogin(String provider, String token) async {
+    final res = await _dio.post('/users/auth/social/',
+        data: {'provider': provider, 'token': token});
     return res.data;
   }
 

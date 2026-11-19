@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/social_auth_service.dart';
 import '../../../core/storage/secure_storage.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -37,6 +38,27 @@ class _MerchantOTPRequestScreenState
       if (mounted) context.pushNamed('otp_verify', extra: phone);
     } catch (_) {
       setState(() => _error = 'Errore invio OTP.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _socialLogin(String provider) async {
+    setState(() { _isLoading = true; _error = null; });
+    try {
+      final token = provider == 'google'
+          ? await SocialAuthService.signInWithGoogle()
+          : await SocialAuthService.signInWithApple();
+      if (token == null) return; // utente ha annullato
+
+      final result = await ref.read(merchantApiProvider).socialLogin(provider, token);
+      await SecureStorage.saveTokens(
+        accessToken: result['access'],
+        refreshToken: result['refresh'],
+      );
+      if (mounted) context.goNamed('dashboard');
+    } catch (e) {
+      setState(() => _error = 'Accesso non riuscito. Riprova.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -132,8 +154,50 @@ class _MerchantOTPRequestScreenState
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ).animate().fadeIn(delay: 300.ms),
+
+              const SizedBox(height: 24),
+              Row(children: [
+                const Expanded(child: Divider(color: Colors.white10)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('oppure', style: TextStyle(color: Colors.white38, fontSize: 13)),
+                ),
+                const Expanded(child: Divider(color: Colors.white10)),
+              ]),
+              const SizedBox(height: 20),
+              _buildSocialButton(
+                label: 'Continua con Google',
+                icon: Icons.g_mobiledata,
+                onTap: _isLoading ? null : () => _socialLogin('google'),
+              ),
+              const SizedBox(height: 12),
+              _buildSocialButton(
+                label: 'Continua con Apple',
+                icon: Icons.apple,
+                onTap: _isLoading ? null : () => _socialLogin('apple'),
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, color: Colors.white70),
+        label: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 15)),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          side: const BorderSide(color: Colors.white10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       ),
     );
