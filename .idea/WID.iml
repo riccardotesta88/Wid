@@ -8,6 +8,7 @@
       <excludeFolder url="file://$MODULE_DIR$/merchant_app/.dart_tool" />
       <excludeFolder url="file://$MODULE_DIR$/merchant_app/.pub" />
       <excludeFolder url="file://$MODULE_DIR$/merchant_app/build" />
+      <excludeFolder url="file://$MODULE_DIR$/backend/.venv" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

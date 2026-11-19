@@ -1,42 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Palette ufficiale wid V15 (Piano V16 §1). Fonte unica: design-tokens.
+import 'design_tokens.g.dart';
+
+export 'design_tokens.g.dart' show WidColors, WidFonts, WidTypeScale, WidSpacing, WidRadius, WidMotion, WidMatchExplosion;
+
+/// Palette ufficiale wid V15 (Piano V16 §1). Fonte unica: docs/design-tokens.json,
+/// generata in design_tokens.g.dart (dart run tools/design_tokens/generate_tokens.dart).
 /// I font Nunito / Nunito Sans vanno aggiunti agli asset (Google Fonts, licenza OFL):
 /// finché non sono presenti Flutter usa il font di sistema.
-abstract final class WidColors {
-  static const void_ = Color(0xFF0D0B1A); // background primario
-  static const deep = Color(0xFF160F2E); // card, drawer
-  static const night = Color(0xFF1E1245); // surface elevata, modal
-  static const nebula = Color(0xFF2D1B69); // input, surface interattiva
-  static const core = Color(0xFF4C2FA0); // pressed / active
-  static const signal = Color(0xFF6C63FF); // brand primario, anello radar
-  static const aura = Color(0xFFA78BFA); // testo secondario
-  static const mist = Color(0xFFC4B5FD); // placeholder
-  static const haze = Color(0xFFEDE9FE);
-  static const spark = Color(0xFFF97316); // CTA, "i" del logo, core radar
-  static const ember = Color(0xFFFB923C); // hover CTA
-  static const glow = Color(0xFFFDB274);
-  static const dawn = Color(0xFFFED7AA);
-  static const success = Color(0xFF39D353);
-  static const warning = Color(0xFFFFA502);
-  static const error = Color(0xFFFF4757);
-
-  /// Colori bolle radar per macro-categoria (slug backend → colore)
-  static const tag = <String, Color>{
-    'musica': Color(0xFFFF6B9D),
-    'cibo_drink': Color(0xFFFFB347),
-    'cultura_arte': Color(0xFF7FDBFF),
-    'sport_outdoor': Color(0xFF39D353),
-    'tech_creativita': Color(0xFF00CED1),
-    'nightlife_sociale': Color(0xFFFF4757),
-    'viaggi_lifestyle': Color(0xFFFFA502),
-    'interessi_locali': Color(0xFFA29BFE),
-  };
-}
-
 abstract final class WidTheme {
-  static const _heading = 'Nunito';
-  static const _body = 'NunitoSans';
+  static const _heading = WidFonts.heading;
+  static const _body = WidFonts.body;
 
   /// [accent] = colore delle CTA: Spark per l'app consumer, Spark anche per la merchant (variante Orange).
   static ThemeData dark({Color primary = WidColors.signal, Color accent = WidColors.spark}) {
